@@ -299,6 +299,7 @@ public partial class HouseofTutorContext : DbContext
                 .HasColumnType("datetime")
                 .HasColumnName("feedback_date");
             entity.Property(e => e.Rating).HasColumnName("rating");
+            entity.Property(e => e.RequestGroupId).HasColumnName("request_group_id");
             entity.Property(e => e.StudentId).HasColumnName("student_id");
             entity.Property(e => e.TutorId).HasColumnName("tutor_id");
 

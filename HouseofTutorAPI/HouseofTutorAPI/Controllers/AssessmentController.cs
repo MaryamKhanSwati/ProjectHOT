@@ -30,10 +30,13 @@ public sealed class AssessmentController : ControllerBase
 
     private readonly HouseofTutorContext db;
     private readonly AcademicNotifications notify;
-    public AssessmentController(HouseofTutorContext db, AcademicNotifications notify)
+    private readonly QuestionFileStorage questions;
+    public AssessmentController(HouseofTutorContext db, AcademicNotifications notify,
+        QuestionFileStorage questions)
     {
         this.db = db;
         this.notify = notify;
+        this.questions = questions;
     }
 
     private Task<Tutor?> Me() => db.ActiveTutor(User.UserId());
@@ -196,6 +199,35 @@ public sealed class AssessmentController : ControllerBase
         return Ok(new { message = "Draft updated.", a.AssessmentId });
     }
 
+    /// <summary>Attaches or replaces the question paper. Download is in AcademicsController.</summary>
+    [HttpPost("{id:int}/question-file")]
+    [RequestSizeLimit(SubmissionStorage.MaxBytes + 1_000_000)]
+    public async Task<IActionResult> AttachQuestion(int id, IFormFile? file)
+    {
+        var tutor = await Me();
+        if (tutor == null) return NotTutor();
+        var a = await Own(id, tutor.TutorId);
+        if (a == null) return NoAssessment();
+        if (a.Status != "Draft") return Conflict(new { message = "A published assessment cannot be edited." });
+        if (file == null) return Bad("Choose a file.");
+        var error = SubmissionStorage.Validate(new[] { file });
+        if (error != null) return Bad(error);
+        await questions.Save(id, file);
+        return Ok(new { message = "Question file attached." });
+    }
+
+    [HttpDelete("{id:int}/question-file")]
+    public async Task<IActionResult> RemoveQuestion(int id)
+    {
+        var tutor = await Me();
+        if (tutor == null) return NotTutor();
+        var a = await Own(id, tutor.TutorId);
+        if (a == null) return NoAssessment();
+        if (a.Status != "Draft") return Conflict(new { message = "A published assessment cannot be edited." });
+        questions.Delete(id);
+        return Ok(new { message = "Question file removed." });
+    }
+
     /// <summary>Assessment with its student list: enrolled students plus anyone already on record.</summary>
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detail(int id)
@@ -246,6 +278,7 @@ public sealed class AssessmentController : ControllerBase
             a.SubmissionDeadline,
             a.Status,
             a.RetakeOfAssessmentId,
+            questionFileName = questions.Name(a.AssessmentId),
             topicIds,
             topicNames = topicIds.Select(t => topicNames.GetValueOrDefault(t, "Topic")),
             students = shown.Select(studentId =>

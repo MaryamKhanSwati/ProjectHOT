@@ -1,6 +1,7 @@
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/ChangePasswordScreen.dart';
+import 'package:house_of_tutor/MyFeedbackScreen.dart';
 import 'package:house_of_tutor/Announcements.dart';
 import 'package:house_of_tutor/TutorIndividualAttendance.dart';
 import 'package:house_of_tutor/TutorAssessments.dart';
@@ -436,6 +437,14 @@ class TutorDrawer extends StatelessWidget {
                   title: "Announcements",
                   onTap: () {
                     pushPage(context, const AnnouncementsScreen());
+                  },
+                ),
+
+                drawerItem(
+                  icon: Icons.star_outline_rounded,
+                  title: "Feedback & Ratings",
+                  onTap: () {
+                    pushPage(context, const MyFeedbackScreen());
                   },
                 ),
 

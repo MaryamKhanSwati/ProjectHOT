@@ -15,6 +15,7 @@ import 'package:house_of_tutor/StudentPerformanceScreen.dart';
 import 'package:house_of_tutor/StudentProfile.dart';
 import 'package:house_of_tutor/StudentTodayClasses.dart';
 import 'package:house_of_tutor/StudentMyTutor.dart';
+import 'package:house_of_tutor/MyFeedbackScreen.dart';
 import 'package:house_of_tutor/StudentHistory.dart';
 import 'package:house_of_tutor/StudentFavouriteTutors.dart';
 import 'package:house_of_tutor/StudentFriendList.dart';
@@ -446,6 +447,20 @@ class StudentDrawer extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const AnnouncementsScreen()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.star_outline_rounded,
+                    title: "Feedback & Ratings",
+                    subtitle: "Reviews you received and gave",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MyFeedbackScreen()),
                       );
                     },
                   ),

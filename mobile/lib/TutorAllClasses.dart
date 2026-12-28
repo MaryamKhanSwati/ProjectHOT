@@ -579,11 +579,11 @@ class _TutorAllClassesState extends State<TutorAllClasses> {
   //
   // BODY:
   // {
-  //   "requestGroupId": 1001
+  //   "request_group_id": 1001
   // }
   //
   // IMPORTANT:
-  // This API uses RequestGroupId, NOT RequestId.
+  // This API uses request_group_id, NOT request_id.
   // ============================================================
 
   Future<void> leaveCourse(TutorClassModel item) async {
@@ -612,7 +612,7 @@ class _TutorAllClassesState extends State<TutorAllClasses> {
       final response = await ApiClient.post(
         '/api/Tutor/leave-course',
         {
-          'requestGroupId': groupId,
+          'request_group_id': groupId,
         },
       );
 

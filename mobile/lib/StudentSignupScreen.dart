@@ -456,11 +456,27 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
       // STEP 8: SUCCESS
       // =====================================================
 
-      debugPrint('Student User ID: $userId');
-
-      debugPrint(
-        'Student Location Saved: ${location.latitude}, ${location.longitude}',
+      // Register does not store coordinates; update-location does, using
+      // the short-lived token that register returns.
+      final saved = await ApiClient.post(
+        '/api/Auth/update-location',
+        {
+          'locationToken': decoded['locationToken'],
+          'latitude': location.latitude,
+          'longitude': location.longitude,
+        },
+        auth: false,
       );
+
+      if (!mounted) return;
+
+      if (saved.statusCode != 200) {
+        _showMessage(
+          'Account created, but your location could not be saved.',
+        );
+        await Future.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+      }
 
       _showMessage(
         'Student account created successfully. Please login.',

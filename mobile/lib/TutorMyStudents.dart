@@ -1482,6 +1482,7 @@ class _TutorMyStudentsState extends State<TutorMyStudents> {
         name: studentName,
         course: courseName,
         color: primaryColor,
+        commentRequired: true,
         onSubmit: (rating, comment) async {
           submitted = true;
 

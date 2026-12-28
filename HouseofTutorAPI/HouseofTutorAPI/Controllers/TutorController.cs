@@ -5685,9 +5685,13 @@ namespace HouseofTutorAPI.Controllers
                 .Distinct()
                 .ToListAsync();
             var completed = await db.CompletedEnrolments(tutorId: tutor.TutorId);
+            var unrated = (await db.FeedbackEnrolments(FeedbackRules.Tutor, tutorId: tutor.TutorId))
+                .Where(e => !e.IsRated).Select(e => (e.StudentId, e.CourseId)).ToHashSet();
 
             foreach (var item in students)
             {
+                // A newer enrolment of the same course can be rated again.
+                item.FeedbackGiven &= !unrated.Contains((item.StudentId, item.CourseId));
                 item.IsCompleted = completed.TryGetValue(
                     (item.StudentId, tutor.TutorId, item.CourseId),
                     out var completedDate);
@@ -5757,49 +5761,13 @@ namespace HouseofTutorAPI.Controllers
 
             if (tutor == null)
                 return NotFound();
-            if (request.Rating < 1 || request.Rating > 5)
-                return BadRequest(new { message = "Rating must be between 1 and 5." });
+            var error = await db.SubmitFeedback(
+                FeedbackRules.Tutor, request.StudentId, tutor.TutorId, request.CourseId,
+                requestGroupId: null, anyEnrolment: true,
+                request.Rating, request.Comment);
 
-            if (request.Comment?.Length > 255)
-                return BadRequest(new { message = "The comment can be at most 255 characters." });
-
-            bool taughtStudent = await db.Requests.AnyAsync(r =>
-                r.StudentId == request.StudentId &&
-                r.TutorId == tutor.TutorId &&
-                r.CourseId == request.CourseId &&
-                (r.Status == "Accepted" || r.Status == "Complete"));
-
-            if (!taughtStudent)
-                return BadRequest(new { message = "You can only rate students you teach in this course." });
-
-            bool exists = await db.Feedbacks.AnyAsync(f =>
-                f.StudentId == request.StudentId &&
-                f.CourseId == request.CourseId &&
-                f.TutorId == tutor.TutorId &&
-                f.FeedbackBy == "Tutor");
-
-            if (exists)
-            {
-                return BadRequest(new
-                {
-                    message = "Feedback already submitted"
-                });
-            }
-
-            Feedback feedback = new Feedback
-            {
-                StudentId = request.StudentId,
-                TutorId = tutor.TutorId,
-                CourseId = request.CourseId,
-                Rating = request.Rating,
-                Comment = request.Comment,
-                FeedbackBy = "Tutor",
-                FeedbackDate = DateTime.UtcNow
-            };
-
-            db.Feedbacks.Add(feedback);
-
-            await db.SaveChangesAsync();
+            if (error != null)
+                return BadRequest(new { message = error });
 
             return Ok(new
             {

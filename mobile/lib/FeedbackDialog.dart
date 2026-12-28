@@ -282,6 +282,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                   controller: _comment,
                   enabled: !_submitting,
                   maxLines: 4,
+                  maxLength: 255,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) {
                     if (_commentError != null) {

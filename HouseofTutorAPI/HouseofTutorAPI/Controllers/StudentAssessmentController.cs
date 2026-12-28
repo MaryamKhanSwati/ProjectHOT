@@ -15,13 +15,15 @@ public sealed class StudentAssessmentController : ControllerBase
     private readonly HouseofTutorContext db;
     private readonly SubmissionStorage storage;
     private readonly AcademicNotifications notify;
+    private readonly QuestionFileStorage questions;
 
     public StudentAssessmentController(HouseofTutorContext db, SubmissionStorage storage,
-        AcademicNotifications notify)
+        AcademicNotifications notify, QuestionFileStorage questions)
     {
         this.db = db;
         this.storage = storage;
         this.notify = notify;
+        this.questions = questions;
     }
 
     private async Task<List<object>> Load(int studentId, int? assessmentId)
@@ -62,6 +64,7 @@ public sealed class StudentAssessmentController : ControllerBase
                 a.TotalMarks,
                 a.PassingMarks,
                 a.Status,
+                questionFileName = questions.Name(a.AssessmentId),
                 isRetake = a.RetakeOfAssessmentId != null,
                 published,
                 marks = published ? r.ObtainedMarks : null,

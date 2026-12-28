@@ -98,6 +98,13 @@ class _AccountRestrictedScreenState extends State<AccountRestrictedScreen> {
           _error = 'Could not read your account status. Please try again.';
         });
       }
+    } else if (response.statusCode == 401 || response.statusCode == 403) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your account status changed. Please sign in again.'),
+        ),
+      );
+      await _signOut();
     } else {
       setState(() {
         _loading = false;

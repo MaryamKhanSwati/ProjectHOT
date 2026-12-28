@@ -245,6 +245,7 @@ CREATE TABLE dbo.[Feedback] (
     [comment] varchar(255) NULL,
     [feedback_date] datetime NULL DEFAULT (getdate()),
     [feedback_by] nvarchar(20) NULL,
+    [request_group_id] int NULL,
     PRIMARY KEY CLUSTERED ([feedback_id]),
     CHECK ([rating]>=(1) AND [rating]<=(5)),
     FOREIGN KEY ([course_id]) REFERENCES dbo.[Course] ([course_id]),
@@ -281,6 +282,8 @@ CREATE TABLE dbo.[Request_Group] (
     FOREIGN KEY ([course_id]) REFERENCES dbo.[Course] ([course_id]),
     FOREIGN KEY ([student_id]) REFERENCES dbo.[Student] ([student_id])
 );
+GO
+ALTER TABLE dbo.[Feedback] ADD CONSTRAINT [FK_Feedback_RequestGroup] FOREIGN KEY ([request_group_id]) REFERENCES dbo.[Request_Group] ([request_group_id]);
 GO
 
 -- 17. Schedule
@@ -1301,6 +1304,8 @@ GO
 CREATE NONCLUSTERED INDEX [IX_CourseCode_Code] ON dbo.[Course_Code] ([course_code]);
 GO
 CREATE NONCLUSTERED INDEX [IX_Feedback_CourseTutorStudentRating] ON dbo.[Feedback] ([course_id], [tutor_id], [feedback_by]) INCLUDE ([student_id], [rating]);
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Feedback_Enrolment] ON dbo.[Feedback] ([student_id], [tutor_id], [course_id], [feedback_by], [request_group_id]) WHERE ([request_group_id] IS NOT NULL);
 GO
 CREATE NONCLUSTERED INDEX [IX_Group_Class_study_group_id] ON dbo.[Group_Class] ([study_group_id]);
 GO

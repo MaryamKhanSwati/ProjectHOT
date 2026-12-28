@@ -378,8 +378,7 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
       // =====================================================
       // STEP 5: RADIUS + LOCATION (Visiting only)
       // radius MUST be int (backend DTO is int?)
-      // location is sent with register because update-location
-      // needs a token, and no token exists before login.
+      // coordinates are saved after register (see below).
       // =====================================================
 
       if (_teachingMode == 'Visiting' && selectedLocation != null) {
@@ -435,6 +434,30 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
       if (decoded is! Map<String, dynamic>) {
         _showMessage('Invalid registration response from server.');
         return;
+      }
+
+      // Register does not store coordinates; update-location does, using
+      // the short-lived token that register returns.
+      if (_teachingMode == 'Visiting' && selectedLocation != null) {
+        final saved = await ApiClient.post(
+          '/api/Auth/update-location',
+          {
+            'locationToken': decoded['locationToken'],
+            'latitude': selectedLocation.latitude,
+            'longitude': selectedLocation.longitude,
+          },
+          auth: false,
+        );
+
+        if (!mounted) return;
+
+        if (saved.statusCode != 200) {
+          _showMessage(
+            'Account created, but your location could not be saved.',
+          );
+          await Future.delayed(const Duration(seconds: 2));
+          if (!mounted) return;
+        }
       }
 
       // =====================================================
