@@ -12,10 +12,15 @@ public sealed class QuestionFileStorage
 
     private string Folder(int assessmentId) => Path.Combine(root, assessmentId.ToString());
 
-    /// <summary>Full path of the file, or null if none was attached.</summary>
+    private const string Uploading = ".uploading";
+
+    /// <summary>Full path of the newest file, or null if none was attached.</summary>
     public string? Find(int assessmentId) =>
         Directory.Exists(Folder(assessmentId))
-            ? Directory.EnumerateFiles(Folder(assessmentId)).FirstOrDefault()
+            ? Directory.EnumerateFiles(Folder(assessmentId))
+                .Where(f => !f.EndsWith(Uploading, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault()
             : null;
 
     public string? Name(int assessmentId) => Path.GetFileName(Find(assessmentId));
@@ -28,10 +33,29 @@ public sealed class QuestionFileStorage
         var stem = Path.GetFileNameWithoutExtension(name);
         if (stem.Length > 100) name = stem[..100] + extension;
 
-        Delete(assessmentId);
         Directory.CreateDirectory(Folder(assessmentId));
-        await using var target = File.Create(Path.Combine(Folder(assessmentId), name));
-        await file.CopyToAsync(target);
+        var target = Path.Combine(Folder(assessmentId), name);
+        var temporary = Path.Combine(Folder(assessmentId), Guid.NewGuid().ToString("N") + Uploading);
+        try
+        {
+            // The earlier file stays until the new one is completely written and in place.
+            await using (var stream = File.Create(temporary))
+                await file.CopyToAsync(stream);
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+
+        foreach (var old in Directory.EnumerateFiles(Folder(assessmentId)))
+        {
+            if (old.EndsWith(Uploading, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(old), name, StringComparison.OrdinalIgnoreCase)) continue;
+            // A file being downloaded right now cannot be removed; Find still returns the newer one.
+            try { File.Delete(old); }
+            catch (IOException) { }
+        }
     }
 
     public void Delete(int assessmentId)

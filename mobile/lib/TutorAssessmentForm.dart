@@ -1,9 +1,15 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
+import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/services/attendance_service.dart';
 
-/// Create a draft, or edit one when [existing] is given.
+/// Create a draft, or edit one when [existing] is given. A published assignment
+/// only offers the details that can still change.
 class TutorAssessmentForm extends StatefulWidget {
   const TutorAssessmentForm({super.key, this.existing, this.initialType = 'Quiz'});
 
@@ -35,6 +41,22 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
   late DateTime? _deadline =
       DateTime.tryParse('${widget.existing?['submissionDeadline'] ?? ''}');
   bool _busy = false;
+  PlatformFile? _file;
+
+  bool get _published =>
+      widget.existing != null && widget.existing!['status'] != 'Draft';
+
+  Future<void> _pickFile() async {
+    final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom, allowedExtensions: assessmentFileTypes);
+    final file = picked?.files.single;
+    if (file == null || !mounted) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showAttendanceMessage(context, 'Choose a file of 10 MB or less.', error: true);
+      return;
+    }
+    setState(() => _file = file);
+  }
 
   @override
   void dispose() {
@@ -78,11 +100,24 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
     };
     setState(() => _busy = true);
     final id = widget.existing?['assessmentId'];
-    final ok = await academicAction(
-        context,
-        () => id == null
-            ? AcademicService.post('/api/assessments', body)
-            : AcademicService.put('/api/assessments/$id', body));
+    int? created;
+    var ok = await academicAction(context, () async {
+      if (id != null) return AcademicService.put('/api/assessments/$id', body);
+      final result = await AcademicService.post('/api/assessments', body);
+      created = (result as Map)['assessmentId'] as int?;
+      return result;
+    });
+    final path = _file?.path;
+    if (ok && created != null && path != null && mounted) {
+      // The draft is saved even if this fails; the file can be attached from it,
+      // so the form still closes and no second draft is made.
+      await academicAction(
+          context,
+          () => AttendanceService.read(ApiClient.uploadFile(
+              '/api/assessments/$created/question-file',
+              file: File(path),
+              fields: const {})));
+    }
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.pop(context, true);
@@ -106,7 +141,11 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
   @override
   Widget build(BuildContext context) =>
       AttendancePage<List<Map<String, dynamic>>>(
-        title: widget.existing == null ? 'New Assessment' : 'Edit Draft',
+        title: widget.existing == null
+            ? 'New Assessment'
+            : _published
+                ? 'Update Assignment'
+                : 'Edit Draft',
         load: () async =>
             rows(await AcademicService.get('/api/assessments/options')),
         builder: (context, courses) {
@@ -115,7 +154,7 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
           return [
             if (courses.isEmpty)
               const AttendanceEmpty('You have no enrolled students yet.'),
-            AttendanceDropdown<String>(
+            if (!_published) AttendanceDropdown<String>(
               label: 'Assessment type',
               placeholder: 'Choose type',
               selected: [_type],
@@ -124,7 +163,7 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
                 for (final t in assessmentTypes.entries) AttendanceOption(t.key, t.value)
               ],
             ),
-            AttendanceDropdown<int>(
+            if (!_published) AttendanceDropdown<int>(
               label: 'Subject',
               placeholder: 'Choose subject',
               selected: [?_courseId],
@@ -139,7 +178,7 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
                       note: '${c['studentCount']} student(s)'),
               ],
             ),
-            if (course != null && rows(course['groups']).isNotEmpty)
+            if (!_published && course != null && rows(course['groups']).isNotEmpty)
               AttendanceDropdown<int>(
                 label: 'Students',
                 placeholder: 'All my students in this subject',
@@ -151,7 +190,7 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
                     AttendanceOption(g['studyGroupId'] as int, '${g['groupName']}'),
                 ],
               ),
-            if (course != null)
+            if (!_published && course != null)
               AttendanceDropdown<int>(
                 label: 'Topics covered',
                 placeholder: 'Choose topics',
@@ -166,9 +205,9 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
             _field(_title, 'Title', max: 150),
             _field(_description, 'Description', lines: 3, max: 1000),
             _field(_instructions, 'Instructions for students', lines: 3, max: 2000),
-            _field(_total, 'Total marks', number: true),
-            _field(_passing, 'Passing marks', number: true),
-            AttendanceField(
+            if (!_published) _field(_total, 'Total marks', number: true),
+            if (!_published) _field(_passing, 'Passing marks', number: true),
+            if (!_published) AttendanceField(
               label: 'Assessment date',
               value: _date == null ? null : day(_date!.toIso8601String()),
               placeholder: 'Choose date',
@@ -189,7 +228,18 @@ class _TutorAssessmentFormState extends State<TutorAssessmentForm> {
                   if (picked != null && mounted) setState(() => _deadline = picked);
                 },
               ),
-            AttendanceButton(title: 'Save draft', busy: _busy, onPressed: _save),
+            if (widget.existing == null) ...[
+              if (_file != null) AttendanceNote('Selected: ${_file!.name}'),
+              AttendanceButton(
+                title: _file == null ? 'Attach file (optional)' : 'Choose another file',
+                outlined: true,
+                onPressed: _pickFile,
+              ),
+            ],
+            AttendanceButton(
+                title: _published ? 'Save changes' : 'Save draft',
+                busy: _busy,
+                onPressed: _save),
           ];
         },
       );

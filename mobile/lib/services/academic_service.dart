@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/services/api_config.dart';
@@ -20,6 +24,33 @@ class AcademicService {
 
   static Future<dynamic> put(String path, Object? body) =>
       AttendanceService.read(ApiClient.put(path, body));
+
+  static Future<dynamic> delete(String path) =>
+      AttendanceService.read(ApiClient.delete(path));
+
+  /// Opens a protected file in an app installed on the device. The bytes are
+  /// fetched with the login token and kept in the temporary folder.
+  static Future<void> open(String path, String fileName) async {
+    final response = await ApiClient.getBytes(path);
+    if (response.statusCode != 200) {
+      throw AttendanceException(
+          ApiClient.messageFromBody(response.body) ??
+              'Could not open the file (error ${response.statusCode}).',
+          statusCode: response.statusCode);
+    }
+    // One folder per server path, so equal file names do not overwrite each other.
+    final temporary = await getTemporaryDirectory();
+    final folder = Directory(
+        '${temporary.path}/view/${path.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}');
+    await folder.create(recursive: true);
+    final file = File('${folder.path}/${fileName.split(RegExp(r'[/\\]')).last}');
+    await file.writeAsBytes(response.bodyBytes, flush: true);
+    final result = await OpenFilex.open(file.path);
+    if (result.type != ResultType.done) {
+      throw const AttendanceException(
+          'No app on this device can open this file. Use Download instead.');
+    }
+  }
 
   static Future<dynamic> submit(int assessmentId, List<PlatformFile> files) async {
     await AuthStore.instance.hydrate();

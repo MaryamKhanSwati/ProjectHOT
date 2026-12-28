@@ -6,7 +6,9 @@ import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
 
 class StudentAssessments extends StatefulWidget {
-  const StudentAssessments({super.key});
+  const StudentAssessments({super.key, this.initialFilter = 'All'});
+
+  final String initialFilter;
 
   @override
   State<StudentAssessments> createState() => _StudentAssessmentsState();
@@ -14,7 +16,7 @@ class StudentAssessments extends StatefulWidget {
 
 class _StudentAssessmentsState extends State<StudentAssessments> {
   final _page = GlobalKey<AttendancePageState<List<Map<String, dynamic>>>>();
-  String _filter = 'All';
+  late String _filter = widget.initialFilter;
 
   @override
   Widget build(BuildContext context) =>
@@ -26,7 +28,8 @@ class _StudentAssessmentsState extends State<StudentAssessments> {
         builder: (context, items) {
           final shown = items
               .where((a) => switch (_filter) {
-                    'Assignments' => a['assessmentType'] == 'Assignment',
+                    'Available' => a['assessmentType'] == 'Assignment',
+                    'My Submissions' => a['submittedAt'] != null,
                     'Results' => a['published'] == true,
                     _ => true,
                   })
@@ -41,7 +44,7 @@ class _StudentAssessmentsState extends State<StudentAssessments> {
             Wrap(
               spacing: 8,
               children: [
-                for (final filter in ['All', 'Assignments', 'Results'])
+                for (final filter in ['All', 'Available', 'My Submissions', 'Results'])
                   ChoiceChip(
                     label: Text(filter),
                     selected: _filter == filter,
@@ -95,9 +98,7 @@ class _StudentAssessmentDetailState extends State<StudentAssessmentDetail> {
     final picked = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       type: FileType.custom,
-      allowedExtensions: const [
-        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'zip', 'jpg', 'jpeg', 'png'
-      ],
+      allowedExtensions: assessmentFileTypes,
     );
     if (picked != null && mounted) setState(() => _files = picked.files);
   }
@@ -115,6 +116,23 @@ class _StudentAssessmentDetailState extends State<StudentAssessmentDetail> {
       _busy = false;
       if (ok) _files = [];
     });
+    if (ok) _page.currentState?.reload();
+  }
+
+  Future<void> _delete() async {
+    if (_busy) return;
+    if (!await confirmAcademic(context, 'Delete submission',
+        'Your submitted files will be permanently deleted.')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    final ok = await academicAction(
+        context,
+        () => AcademicService.delete(
+            '/api/student/assessments/${widget.assessmentId}/submission'));
+    if (!mounted) return;
+    setState(() => _busy = false);
     if (ok) _page.currentState?.reload();
   }
 
@@ -167,12 +185,8 @@ class _StudentAssessmentDetailState extends State<StudentAssessmentDetail> {
               if (a['submittedAt'] != null)
                 AttendanceNote('Submitted ${dayTime(a['submittedAt'])}'),
               for (final file in rows(a['files']))
-                TextButton.icon(
-                  onPressed: () => saveDownload(context,
-                      '/api/academics/files/${file['fileId']}', '${file['originalName']}'),
-                  icon: const Icon(Icons.download),
-                  label: Text('${file['originalName']}'),
-                ),
+                academicFile(context, '/api/academics/files/${file['fileId']}',
+                    '${file['originalName']}'),
               if (a['canSubmit'] == true) ...[
                 for (final file in _files) AttendanceNote('Selected: ${file.name}'),
                 AttendanceButton(title: 'Choose files', outlined: true, onPressed: _pick),
@@ -183,6 +197,17 @@ class _StudentAssessmentDetailState extends State<StudentAssessmentDetail> {
                 ),
               ] else if (a['submitBlockedReason'] != null)
                 AttendanceNote('${a['submitBlockedReason']}'),
+              if (a['canDelete'] == true)
+                AttendanceButton(
+                  title: 'Delete submission',
+                  outlined: true,
+                  danger: true,
+                  busy: _busy,
+                  onPressed: _delete,
+                )
+              else if (a['deleteBlockedReason'] != null &&
+                  a['deleteBlockedReason'] != a['submitBlockedReason'])
+                AttendanceNote('${a['deleteBlockedReason']}'),
             ]),
           ],
         ],

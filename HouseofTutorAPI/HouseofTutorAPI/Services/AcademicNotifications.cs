@@ -58,6 +58,22 @@ public sealed class AcademicNotifications
                 $"assessment:published:{a.AssessmentId}:{id}");
     });
 
+    /// <summary>
+    /// Tells students the assignment file changed. Reuses the AssignmentPublished type, because the
+    /// database only accepts the existing notification types.
+    /// </summary>
+    public Task FileReplaced(Assessment a, IEnumerable<int> studentIds) => Safe(async () =>
+    {
+        var ids = studentIds.ToList();
+        var users = await db.Students.Where(s => ids.Contains(s.StudentId) && s.UserId != null)
+            .Select(s => new { s.StudentId, s.UserId }).ToListAsync();
+        foreach (var user in users)
+            await notifications.CreateAsync(user.UserId!.Value, "AssignmentPublished", "Assignment file updated",
+                Cut($"Your tutor replaced the file for \"{a.Title}\". Please check the new version.", 1000),
+                $"assessment:file:{a.AssessmentId}:{user.StudentId}:{a.UpdatedAt:yyyyMMddHHmmssfff}",
+                actionRoute: "StudentAssessment", actionId: a.AssessmentId);
+    });
+
     public Task Result(Assessment a, AssessmentStudent row) => Safe(async () =>
     {
         var failed = !row.IsAbsent && row.ObtainedMarks < a.PassingMarks;

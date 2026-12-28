@@ -366,6 +366,15 @@ class TutorDrawer extends StatelessWidget {
                   },
                 ),
 
+                // ASSIGNMENTS
+                drawerItem(
+                  icon: Icons.assignment_outlined,
+                  title: "Assignments",
+                  onTap: () {
+                    pushPage(context, const TutorAssessments(assignmentsOnly: true));
+                  },
+                ),
+
                 // ASSESSMENTS
                 drawerItem(
                   icon: Icons.quiz_outlined,

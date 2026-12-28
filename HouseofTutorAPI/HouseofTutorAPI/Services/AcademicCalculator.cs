@@ -115,4 +115,17 @@ public static class AcademicCalculator
             return "The deadline has passed. Ask your tutor to allow resubmission.";
         return null;
     }
+
+    /// <summary>
+    /// A submission can be deleted only while it could still be replaced and nothing has been
+    /// marked. The message never shows an unpublished mark.
+    /// </summary>
+    public static string? DeletionBlock(string assessmentStatus, DateTime deadline, DateTime now,
+        DateTime? submittedAt, DateTime? reviewedAt, DateTime? publishedAt, DateTime? resubmissionUntil, bool marked)
+    {
+        if (publishedAt != null) return "The result is already published.";
+        if (marked) return "Your tutor has started marking this work, so it can no longer be deleted.";
+        return SubmissionBlock(assessmentStatus, deadline, now, submittedAt, reviewedAt, publishedAt,
+            resubmissionUntil);
+    }
 }

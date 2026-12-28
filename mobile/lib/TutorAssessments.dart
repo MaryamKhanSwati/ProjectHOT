@@ -8,9 +8,11 @@ import 'package:house_of_tutor/services/academic_service.dart';
 
 /// The tutor's assessments. [examsOnly] opens the Mid-Term and Final management view.
 class TutorAssessments extends StatefulWidget {
-  const TutorAssessments({super.key, this.examsOnly = false});
+  const TutorAssessments(
+      {super.key, this.examsOnly = false, this.assignmentsOnly = false});
 
   final bool examsOnly;
+  final bool assignmentsOnly;
 
   @override
   State<TutorAssessments> createState() => _TutorAssessmentsState();
@@ -32,19 +34,33 @@ class _TutorAssessmentsState extends State<TutorAssessments> {
         : assessmentTypes;
     return AttendancePage<List<Map<String, dynamic>>>(
       key: _page,
-      title: widget.examsOnly ? 'Mid-Term & Final Exams' : 'Assessments',
+      title: widget.examsOnly
+          ? 'Mid-Term & Final Exams'
+          : widget.assignmentsOnly
+              ? 'Uploaded Assignments'
+              : 'Assessments',
       load: () async => rows(await AcademicService.get(widget.examsOnly
           ? '/api/assessments?type=MidTerm,Final'
-          : '/api/assessments')),
+          : widget.assignmentsOnly
+              ? '/api/assessments?type=Assignment'
+              : '/api/assessments')),
       builder: (context, items) {
         final shown = items
             .where((a) => _type == null || a['assessmentType'] == _type)
             .toList();
         return [
           AttendanceButton(
-            title: widget.examsOnly ? 'Schedule an exam' : 'Create assessment',
+            title: widget.examsOnly
+                ? 'Schedule an exam'
+                : widget.assignmentsOnly
+                    ? 'Upload assignment'
+                    : 'Create assessment',
             onPressed: () => _open(TutorAssessmentForm(
-                initialType: widget.examsOnly ? (_type ?? 'MidTerm') : 'Quiz')),
+                initialType: widget.examsOnly
+                    ? (_type ?? 'MidTerm')
+                    : widget.assignmentsOnly
+                        ? 'Assignment'
+                        : 'Quiz')),
           ),
           AttendanceButton(
             title: 'Topic-wise performance and student progress',
@@ -52,7 +68,7 @@ class _TutorAssessmentsState extends State<TutorAssessments> {
             onPressed: () => openAttendancePage(context, const TutorProgress()),
           ),
           const SizedBox(height: 10),
-          Wrap(
+          if (!widget.assignmentsOnly) Wrap(
             spacing: 8,
             children: [
               ChoiceChip(
@@ -79,6 +95,9 @@ class _TutorAssessmentsState extends State<TutorAssessments> {
                     '${a['title']}${a['retakeOfAssessmentId'] != null ? ' (retake)' : ''}'),
                 AttendanceNote(
                     '${a['courseTitle']} · ${assessmentTypes[a['assessmentType']]} · ${day(a['assessmentDate'])}'),
+                if (a['assessmentType'] == 'Assignment')
+                  AttendanceNote(
+                      'Submissions: ${a['submittedCount']}/${a['studentCount']} · due ${dayTime(a['submissionDeadline'])}'),
                 AttendanceNote(
                     'Results published: ${a['publishedCount']}/${a['studentCount']}'),
                 const SizedBox(height: 6),

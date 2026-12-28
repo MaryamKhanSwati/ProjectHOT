@@ -332,6 +332,22 @@ class StudentDrawer extends StatelessWidget {
                   // ===================================================
                   _buildDrawerTile(
                     context,
+                    icon: Icons.assignment_outlined,
+                    title: "Assignments",
+                    subtitle: "View, submit and download",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const StudentAssessments(
+                              initialFilter: 'Available'),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildDrawerTile(
+                    context,
                     icon: Icons.quiz_outlined,
                     title: "Assessments & Results",
                     subtitle: "Assignments, marks and progress",

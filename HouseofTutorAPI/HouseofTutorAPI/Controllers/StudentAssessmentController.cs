@@ -49,6 +49,8 @@ public sealed class StudentAssessmentController : ControllerBase
                 ? AcademicCalculator.SubmissionBlock(a.Status, a.SubmissionDeadline ?? now, now, r.SubmittedAt,
                     r.ReviewedAt, r.ResultPublishedAt, r.ResubmissionUntil)
                 : null;
+            var hasSubmission = r.SubmittedAt != null || r.Files.Count > 0;
+            var deleteBlock = assignment && hasSubmission ? DeletionBlock(r, now) : null;
             return (object)new
             {
                 a.AssessmentId,
@@ -81,6 +83,8 @@ public sealed class StudentAssessmentController : ControllerBase
                 r.ResubmissionUntil,
                 canSubmit = assignment && block == null,
                 submitBlockedReason = block,
+                canDelete = assignment && hasSubmission && deleteBlock == null,
+                deleteBlockedReason = deleteBlock,
                 files = r.Files.Where(f => f.IsCurrent)
                     .Select(f => new { f.FileId, f.OriginalName, f.SizeBytes, f.UploadedAt })
             };
@@ -158,5 +162,44 @@ public sealed class StudentAssessmentController : ControllerBase
         }
         await notify.Submitted(row.Assessment, row);
         return Ok(new { message = row.IsLate ? "Submitted late." : "Submitted." });
+    }
+
+    private static string? DeletionBlock(AssessmentStudent row, DateTime now) =>
+        AcademicCalculator.DeletionBlock(row.Assessment.Status, row.Assessment.SubmissionDeadline ?? now, now,
+            row.SubmittedAt, row.ReviewedAt, row.ResultPublishedAt, row.ResubmissionUntil,
+            row.ObtainedMarks != null || row.IsAbsent);
+
+    /// <summary>Removes the student's own submission and its files. Marks and feedback are never removed.</summary>
+    [HttpDelete("{id:int}/submission")]
+    public async Task<IActionResult> DeleteSubmission(int id)
+    {
+        var studentId = await db.StudentIdOf(User.UserId());
+        if (studentId == null) return NotFound(new { message = "Student not found." });
+        var row = await db.AssessmentStudents.Include(s => s.Assessment).Include(s => s.Files)
+            .FirstOrDefaultAsync(s => s.AssessmentId == id && s.StudentId == studentId
+                                      && s.Assessment.Status != "Draft");
+        if (row == null || row.Assessment.AssessmentType != "Assignment")
+            return NotFound(new { message = "Assignment not found." });
+        if (row.SubmittedAt == null && row.Files.Count == 0)
+            return NotFound(new { message = "You have not submitted anything." });
+        var block = DeletionBlock(row, PakistanTime.Now());
+        if (block != null) return Conflict(new { message = block });
+
+        var stored = row.Files.Select(f => f.StoredName).ToList();
+        db.AssessmentSubmissionFiles.RemoveRange(row.Files);
+        row.SubmittedAt = null;
+        row.IsLate = false;
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "This assignment changed at the same time. Reload and try again." });
+        }
+        // Disk files go only after the records are gone.
+        foreach (var name in stored)
+        {
+            try { storage.Delete(name); }
+            catch (IOException) { }
+        }
+        return Ok(new { message = "Submission deleted." });
     }
 }

@@ -93,6 +93,46 @@ Future<void> saveDownload(
   }
 }
 
+Future<void> openDownload(
+    BuildContext context, String path, String fileName) async {
+  try {
+    await AcademicService.open(path, fileName);
+  } catch (error) {
+    if (context.mounted) {
+      showAttendanceMessage(context, error.toString(), error: true);
+    }
+  }
+}
+
+/// A protected file with View and Download actions.
+Widget academicFile(BuildContext context, String path, String fileName,
+        {String? label}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label ?? fileName,
+              style: const TextStyle(color: attendanceText)),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: () => openDownload(context, path, fileName),
+                icon: const Icon(Icons.visibility),
+                label: const Text('View'),
+              ),
+              TextButton.icon(
+                onPressed: () => saveDownload(context, path, fileName),
+                icon: const Icon(Icons.download),
+                label: const Text('Download'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
 Future<bool> confirmAcademic(
         BuildContext context, String title, String message) async =>
     await showDialog<bool>(
@@ -377,16 +417,10 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 }
 
 const List<String> assessmentFileTypes = [
-  'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'zip', 'jpg', 'jpeg', 'png',
+  'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp',
 ];
 
-/// Downloads the question paper of an assessment.
-Widget questionFileButton(BuildContext context, int assessmentId, dynamic fileName) => Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: () => saveDownload(
-            context, '/api/assessments/$assessmentId/question-file', '$fileName'),
-        icon: const Icon(Icons.download),
-        label: Text('Question file: $fileName'),
-      ),
-    );
+/// The tutor's file of an assessment or assignment.
+Widget questionFileButton(BuildContext context, int assessmentId, dynamic fileName) =>
+    academicFile(context, '/api/assessments/$assessmentId/question-file', '$fileName',
+        label: 'Question file: $fileName');

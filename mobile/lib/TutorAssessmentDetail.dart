@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/AcademicDashboard.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/TutorAssessmentForm.dart';
@@ -60,13 +61,33 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
     if (ok) await _page.currentState?.reload();
   }
 
-  Future<void> _uploadQuestion() async {
+  Future<void> _uploadQuestion({bool published = false}) async {
+    if (published &&
+        !await confirmAcademic(context, 'Replace file',
+            'Students will be notified. Their submissions, marks and feedback are kept.')) {
+      return;
+    }
     final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom, allowedExtensions: assessmentFileTypes);
     final path = picked?.files.single.path;
     if (path == null) return;
     await _run(() => AttendanceService.read(
         ApiClient.uploadFile('$_base/question-file', file: File(path), fields: const {})));
+  }
+
+  Future<void> _delete() async {
+    if (_busy) return;
+    if (!await confirmAcademic(context, 'Delete assignment',
+        'The assignment and its file will be permanently deleted.')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = true);
+    final ok = await academicAction(context, () => AcademicService.delete(_base));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // Nothing is left to reload after a successful deletion.
+    if (ok) Navigator.pop(context);
   }
 
   bool get _unsaved => _entries.values.any((e) => e.changed);
@@ -310,7 +331,7 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
                 AttendanceButton(
                   title: a['questionFileName'] == null ? 'Attach question file' : 'Replace question file',
                   outlined: true,
-                  onPressed: _uploadQuestion,
+                  onPressed: () => _uploadQuestion(),
                 ),
                 if (a['questionFileName'] != null)
                   AttendanceButton(
@@ -339,6 +360,22 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
                   },
                 ),
               ] else ...[
+                if (assignment) ...[
+                  AttendanceButton(
+                    title: 'Update details',
+                    outlined: true,
+                    onPressed: () async {
+                      await openAttendancePage(context, TutorAssessmentForm(existing: a));
+                      _page.currentState?.reload();
+                    },
+                  ),
+                  AttendanceButton(
+                    title: a['questionFileName'] == null ? 'Attach file' : 'Replace file',
+                    outlined: true,
+                    busy: _busy,
+                    onPressed: () => _uploadQuestion(published: true),
+                  ),
+                ],
                 AttendanceButton(
                     title: 'Create retake / reassessment',
                     outlined: true,
@@ -356,8 +393,21 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
                     },
                   ),
               ],
+              if (assignment) ...[
+                AttendanceButton(
+                  title: 'Delete assignment',
+                  outlined: true,
+                  danger: true,
+                  busy: _busy,
+                  onPressed: a['canDelete'] == true ? _delete : null,
+                ),
+                if (a['deleteBlockedReason'] != null)
+                  AttendanceNote('${a['deleteBlockedReason']}'),
+              ],
             ]),
-            const AttendanceSection('Students'),
+            AttendanceSection(assignment
+                ? 'Student submissions (${a['submittedCount']}/${students.length})'
+                : 'Students'),
             if (students.isEmpty) const AttendanceEmpty('No enrolled students.'),
             for (final s in students) _studentCard(a, s),
             if (status != 'Draft' && students.isNotEmpty) ...[
@@ -384,13 +434,28 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
           AttendanceNote('Original marks: ${num2(s['originalMarks'])}'),
         if (submission != null)
           Align(alignment: Alignment.centerLeft, child: academicBadge('$submission')),
+        if (s['submittedAt'] != null)
+          AttendanceNote('Submitted ${dayTime(s['submittedAt'])}'),
         for (final file in rows(s['files']))
+          academicFile(context, '/api/academics/files/${file['fileId']}',
+              '${file['originalName']}',
+              label:
+                  '${file['originalName']}${file['isCurrent'] == true ? '' : ' (replaced)'}'),
+        // Editable and published results are shown below; this covers the rest.
+        if (!open && !published && s['result'] != null)
+          AttendanceNote('Saved marks: ${num2(s['marks'])} · ${s['result']}'),
+        if (!open && s['feedback'] != null)
+          AttendanceNote('Feedback: ${s['feedback']}'),
+        if (s['enrolled'] == true)
           TextButton.icon(
-            onPressed: () => saveDownload(context,
-                '/api/academics/files/${file['fileId']}', '${file['originalName']}'),
-            icon: const Icon(Icons.download),
-            label: Text(
-                '${file['originalName']}${file['isCurrent'] == true ? '' : ' (replaced)'}'),
+            onPressed: () => openAttendancePage(
+                context,
+                AcademicDashboard(
+                  path: '/api/academics/tutor/students/$id',
+                  title: '${s['name']}',
+                )),
+            icon: const Icon(Icons.person),
+            label: const Text('View student details'),
           ),
         if (open) ...[
           const SizedBox(height: 8),

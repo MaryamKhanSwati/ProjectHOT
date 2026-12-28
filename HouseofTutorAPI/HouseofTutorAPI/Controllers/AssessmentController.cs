@@ -98,7 +98,11 @@ public sealed class AssessmentController : ControllerBase
                 a.Status,
                 a.RetakeOfAssessmentId,
                 studentCount = a.Students.Count,
-                publishedCount = a.Students.Count(s => s.ResultPublishedAt != null)
+                publishedCount = a.Students.Count(s => s.ResultPublishedAt != null),
+                submittedCount = a.Students.Count(s => s.SubmittedAt != null),
+                hasRecords = a.Students.Any(s => s.SubmittedAt != null || s.ObtainedMarks != null || s.IsAbsent
+                    || s.Feedback != null || s.ReviewedAt != null || s.ResultPublishedAt != null || s.Files.Any()),
+                hasRetake = db.Assessments.Any(r => r.RetakeOfAssessmentId == a.AssessmentId)
             }).ToListAsync();
         var titles = await db.CourseTitles(rows.Select(r => r.CourseId));
         return Ok(rows.Select(r => new
@@ -115,17 +119,38 @@ public sealed class AssessmentController : ControllerBase
             r.Status,
             r.RetakeOfAssessmentId,
             r.studentCount,
-            r.publishedCount
+            r.publishedCount,
+            r.submittedCount,
+            canDelete = DeleteBlock(r.AssessmentType, r.hasRecords, r.hasRetake) == null,
+            deleteBlockedReason = DeleteBlock(r.AssessmentType, r.hasRecords, r.hasRetake)
         }));
+    }
+
+    /// <summary>Why an assignment cannot be permanently deleted, or null if it can.</summary>
+    private static string? DeleteBlock(string type, bool hasRecords, bool hasRetake) =>
+        type != "Assignment" ? "Only assignments can be deleted."
+        : hasRecords ? "Students have submitted work or marks are recorded, so this assignment cannot be deleted. You can still replace its file."
+        : hasRetake ? "A retake is linked to this assignment. Delete the retake first."
+        : null;
+
+    private static bool HasRecords(AssessmentStudent s) =>
+        s.SubmittedAt != null || s.ObtainedMarks != null || s.IsAbsent || s.Feedback != null
+        || s.ReviewedAt != null || s.ResultPublishedAt != null || s.Files.Count > 0;
+
+    private static string? ValidateText(AssessmentInput input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Title)) return "Enter a title.";
+        if (input.Title.Trim().Length > 150) return "The title can be at most 150 characters.";
+        if ((input.Description?.Length ?? 0) > 1000) return "The description can be at most 1000 characters.";
+        if ((input.Instructions?.Length ?? 0) > 2000) return "Instructions can be at most 2000 characters.";
+        return null;
     }
 
     private async Task<string?> Validate(AssessmentInput input, int tutorId)
     {
         if (!Types.Contains(input.AssessmentType)) return "Choose a valid assessment type.";
-        if (string.IsNullOrWhiteSpace(input.Title)) return "Enter a title.";
-        if (input.Title.Trim().Length > 150) return "The title can be at most 150 characters.";
-        if ((input.Description?.Length ?? 0) > 1000) return "The description can be at most 1000 characters.";
-        if ((input.Instructions?.Length ?? 0) > 2000) return "Instructions can be at most 2000 characters.";
+        var text = ValidateText(input);
+        if (text != null) return text;
         if (input.TotalMarks <= 0 || input.TotalMarks > 99999) return "Total marks must be between 0 and 99999.";
         if (input.PassingMarks < 0) return "Passing marks cannot be negative.";
         if (input.PassingMarks > input.TotalMarks) return "Passing marks cannot be more than total marks.";
@@ -176,7 +201,10 @@ public sealed class AssessmentController : ControllerBase
         return Ok(new { message = "Draft saved.", a.AssessmentId });
     }
 
-    /// <summary>Details can only change before publication.</summary>
+    /// <summary>
+    /// A draft can be changed completely. After publication only an assignment's title,
+    /// description, instructions and deadline can change, so marks stay meaningful.
+    /// </summary>
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, AssessmentInput input)
     {
@@ -184,7 +212,7 @@ public sealed class AssessmentController : ControllerBase
         if (tutor == null) return NotTutor();
         var a = await Own(id, tutor.TutorId);
         if (a == null) return NoAssessment();
-        if (a.Status != "Draft") return Conflict(new { message = "A published assessment cannot be edited." });
+        if (a.Status != "Draft") return await UpdatePublished(a, input);
         var error = await Validate(input, tutor.TutorId);
         if (error != null) return Bad(error);
         if (a.RetakeOfAssessmentId != null && (input.CourseId != a.CourseId || input.AssessmentType != a.AssessmentType))
@@ -199,7 +227,61 @@ public sealed class AssessmentController : ControllerBase
         return Ok(new { message = "Draft updated.", a.AssessmentId });
     }
 
-    /// <summary>Attaches or replaces the question paper. Download is in AcademicsController.</summary>
+    private async Task<IActionResult> UpdatePublished(Assessment a, AssessmentInput input)
+    {
+        if (a.AssessmentType != "Assignment")
+            return Conflict(new { message = "A published assessment cannot be edited." });
+        if (input.CourseId != a.CourseId || input.StudyGroupId != a.StudyGroupId
+            || input.AssessmentType != a.AssessmentType || input.TotalMarks != a.TotalMarks
+            || input.PassingMarks != a.PassingMarks || input.AssessmentDate != a.AssessmentDate
+            || (input.TopicIds != null && !a.Topics.Select(t => t.TopicId).ToHashSet().SetEquals(input.TopicIds)))
+            return Bad("After publishing, only the title, description, instructions and deadline can change.");
+        var error = ValidateText(input);
+        if (error != null) return Bad(error);
+        if (input.SubmissionDeadline is not DateTime deadline) return Bad("An assignment needs a submission deadline.");
+        if (deadline != a.SubmissionDeadline && deadline <= PakistanTime.Now())
+            return Bad("A new submission deadline must be in the future.");
+
+        a.Title = input.Title!.Trim();
+        a.Description = input.Description?.Trim();
+        a.Instructions = input.Instructions?.Trim();
+        a.SubmissionDeadline = deadline;
+        a.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return Ok(new { message = "Assignment updated.", a.AssessmentId });
+    }
+
+    /// <summary>Permanently deletes an assignment that has no submissions and no marks.</summary>
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var tutor = await Me();
+        if (tutor == null) return NotTutor();
+        var a = await Own(id, tutor.TutorId);
+        if (a == null) return NoAssessment();
+
+        var rows = await db.AssessmentStudents.Include(s => s.Files).Where(s => s.AssessmentId == id).ToListAsync();
+        var block = DeleteBlock(a.AssessmentType, rows.Any(HasRecords),
+            await db.Assessments.AnyAsync(r => r.RetakeOfAssessmentId == id));
+        if (block != null) return Conflict(new { message = block });
+
+        db.AssessmentStudents.RemoveRange(rows);
+        db.Assessments.Remove(a);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        {
+            // A submission or mark arrived meanwhile (row version or foreign key).
+            return Conflict(new { message = "This assignment changed at the same time. Reload and try again." });
+        }
+        try { questions.Delete(id); }
+        catch (IOException) { /* The record is gone; a file in use is left unreachable. */ }
+        return Ok(new { message = "Assignment deleted." });
+    }
+
+    /// <summary>
+    /// Attaches or replaces the question paper. An assignment's file can also be replaced after
+    /// publication; submissions, marks and feedback are not touched. Download is in AcademicsController.
+    /// </summary>
     [HttpPost("{id:int}/question-file")]
     [RequestSizeLimit(SubmissionStorage.MaxBytes + 1_000_000)]
     public async Task<IActionResult> AttachQuestion(int id, IFormFile? file)
@@ -208,12 +290,20 @@ public sealed class AssessmentController : ControllerBase
         if (tutor == null) return NotTutor();
         var a = await Own(id, tutor.TutorId);
         if (a == null) return NoAssessment();
-        if (a.Status != "Draft") return Conflict(new { message = "A published assessment cannot be edited." });
+        if (a.Status != "Draft" && a.AssessmentType != "Assignment")
+            return Conflict(new { message = "A published assessment cannot be edited." });
         if (file == null) return Bad("Choose a file.");
         var error = SubmissionStorage.Validate(new[] { file });
         if (error != null) return Bad(error);
         await questions.Save(id, file);
-        return Ok(new { message = "Question file attached." });
+        if (a.Status == "Draft") return Ok(new { message = "Question file attached." });
+
+        a.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var students = await db.AssessmentStudents.Where(s => s.AssessmentId == id)
+            .Select(s => s.StudentId).ToListAsync();
+        await notify.FileReplaced(a, students);
+        return Ok(new { message = "File replaced. Students have been notified." });
     }
 
     [HttpDelete("{id:int}/question-file")]
@@ -261,6 +351,8 @@ public sealed class AssessmentController : ControllerBase
         var topicIds = a.Topics.Select(t => t.TopicId).ToList();
         var topicNames = await db.TopicNames(topicIds);
         var title = (await db.CourseTitles(new[] { a.CourseId })).GetValueOrDefault(a.CourseId, "Untitled course");
+        var deleteBlock = DeleteBlock(a.AssessmentType, rows.Any(HasRecords),
+            await db.Assessments.AnyAsync(r => r.RetakeOfAssessmentId == id));
 
         return Ok(new
         {
@@ -279,6 +371,9 @@ public sealed class AssessmentController : ControllerBase
             a.Status,
             a.RetakeOfAssessmentId,
             questionFileName = questions.Name(a.AssessmentId),
+            submittedCount = rows.Count(r => r.SubmittedAt != null),
+            canDelete = deleteBlock == null,
+            deleteBlockedReason = deleteBlock,
             topicIds,
             topicNames = topicIds.Select(t => topicNames.GetValueOrDefault(t, "Topic")),
             students = shown.Select(studentId =>
