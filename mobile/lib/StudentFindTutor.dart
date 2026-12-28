@@ -8,6 +8,8 @@ import 'package:house_of_tutor/CompareWidgets.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
 import 'package:house_of_tutor/MapLocationScreen.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleAlert;
+import 'package:house_of_tutor/TutorLeaveInfo.dart';
 import 'package:house_of_tutor/services/format_slot.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/compare_selection_store.dart';
@@ -980,6 +982,12 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
   // slot is removed; when the last slot goes, the tutor is
   // removed too.
   void _toggleSlot(int tutorId, String day, String time) {
+    if (isWeeklyDayOff(tutorId, day, time)) {
+      scheduleAlert(
+          context, 'Unavailable', "This is the tutor's weekly day off.");
+      return;
+    }
+
     setState(() {
       final slots = selectedSlots.putIfAbsent(
         tutorId,
@@ -2023,11 +2031,6 @@ void _showBookingDialog() {
         ),
         actions: [
           IconButton(
-            tooltip: 'Ask a student to recommend a tutor',
-            onPressed: () => askStudentsToRecommend(context, widget.courseId),
-            icon: const Icon(Icons.group_outlined, color: Colors.black87),
-          ),
-          IconButton(
             tooltip: 'Update Location',
             onPressed: isLoading ? null : _pickAndSaveStudentLocation,
             icon: const Icon(Icons.edit_location_alt_outlined),
@@ -2154,8 +2157,15 @@ void _showBookingDialog() {
                 ),
                 const SizedBox(height: 11),
 
+                if (widget.recommendedTutorId != null)
+                  RecommendedBanner(
+                      tutorId: widget.recommendedTutorId!, tutors: tutorsList),
+
                 // SEARCH URGENT TUTOR TOGGLE
                 _buildUrgentSearchToggle(),
+                const SizedBox(height: 6),
+                AskStudentButton(
+                    courseId: widget.courseId, courseName: widget.courseName),
               ],
             ),
           ),
@@ -2641,6 +2651,9 @@ void _showBookingDialog() {
         ? selectedSlots.keys.toList().indexWhere((id) => id == tutorId) + 1
         : null;
 
+    final bool isRecommended =
+        tutorId != null && tutorId == widget.recommendedTutorId;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -2648,14 +2661,16 @@ void _showBookingDialog() {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isSelected
+          color: isRecommended
+              ? recommendedColor
+              : isSelected
               ? primaryColor
               : isUrgentMatch
                   ? Colors.deepOrange.shade200
                   : isComparing
                       ? const Color(0xFF7FC8BC)
                       : Colors.grey.shade200,
-          width: isSelected ? 1.6 : (isUrgentMatch ? 1.4 : (isComparing ? 1.3 : 1)),
+          width: isRecommended ? 2 : isSelected ? 1.6 : (isUrgentMatch ? 1.4 : (isComparing ? 1.3 : 1)),
         ),
         boxShadow: [
           BoxShadow(
@@ -2668,6 +2683,7 @@ void _showBookingDialog() {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isRecommended) const TopPickBadge(),
           TutorHistoryNote(tutor: tutor),
           // TUTOR HEADER
           Row(
@@ -3287,66 +3303,71 @@ void _showBookingDialog() {
               : Colors.grey.shade200,
         ),
       ),
-      child: Row(
+      child: Column(
         children: [
-          const Icon(
-            Icons.calendar_today_outlined,
-            size: 15,
-            color: primaryColor,
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            flex: 3,
-            child: Text(
-              formatDay(day),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 15,
+                color: primaryColor,
               ),
-            ),
-          ),
-          const Icon(
-            Icons.access_time,
-            size: 15,
-            color: primaryColor,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 4,
-            child: Text(
-              formatTime(time),
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 5),
-          SizedBox(
-            height: 34,
-            child: ElevatedButton(
-              onPressed: tutorId == null
-                  ? null
-                  : () => _toggleSlot(tutorId, day, time),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isSelected
-                    ? darkPrimaryColor
-                    : primaryColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+              const SizedBox(width: 7),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  formatDay(day),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              child: Text(
-                isSelected ? 'Selected' : 'Select',
-                style: const TextStyle(fontSize: 10),
+              const Icon(
+                Icons.access_time,
+                size: 15,
+                color: primaryColor,
               ),
-            ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 4,
+                child: Text(
+                  formatTime(time),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              SizedBox(
+                height: 34,
+                child: ElevatedButton(
+                  onPressed: tutorId == null
+                      ? null
+                      : () => _toggleSlot(tutorId, day, time),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isSelected
+                        ? darkPrimaryColor
+                        : primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: Text(
+                    isSelected ? 'Selected' : 'Select',
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+              ),
+            ],
           ),
+          TutorLeaveInfo(tutorId: tutorId, day: day, time: time),
         ],
       ),
     );

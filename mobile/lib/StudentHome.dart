@@ -6,7 +6,7 @@ import 'package:house_of_tutor/StudentAddFriend.dart';
 import 'package:house_of_tutor/StudentAllClasses.dart';
 import 'package:house_of_tutor/StudentCourses.dart';
 import 'package:house_of_tutor/StudentDrawer.dart';
-import 'package:house_of_tutor/StudentNotfications.dart';
+import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/NotificationBell.dart';
 import 'package:house_of_tutor/ChatBadgeButton.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -789,7 +789,7 @@ class _StudentHomeState extends State<StudentHome> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const StudentNotfications(),
+        builder: (_) => const ScheduleRequestsScreen(role: 'Student'),
       ),
     );
 

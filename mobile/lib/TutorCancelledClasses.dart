@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/ReschedulePicker.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 
 class TutorCancelledClasses extends StatefulWidget {
@@ -77,46 +78,14 @@ class _TutorCancelledClassesState extends State<TutorCancelledClasses> {
   // =========================================================
 
   Future<void> rescheduleClass(int requestId) async {
-    try {
-      final response = await ApiClient.post(
-        "/api/Tutor/reschedule",
-        {
-          "requestId": requestId,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        final message = decoded["message"] ?? "Class rescheduled successfully.";
-
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.green,
-          ),
-        );
-        fetchCancelledClasses(); // Refresh list
-      } else {
-        final decoded = jsonDecode(response.body);
-        final message = decoded["message"] ?? "Failed to reschedule class";
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Error: $e"),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+    final sent = await showScheduleSheet(
+      context,
+      side: 'Tutor',
+      requestId: requestId,
+      type: 'Reschedule',
+      style: ScheduleSheetStyle.tutorCancelled,
+    );
+    if (sent && mounted) await fetchCancelledClasses();
   }
 
   // =========================================================

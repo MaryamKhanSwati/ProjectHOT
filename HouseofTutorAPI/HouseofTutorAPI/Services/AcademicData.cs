@@ -7,7 +7,7 @@ namespace HouseofTutorAPI.Services;
 public static class AcademicData
 {
     public static async Task<AcademicSetting> Settings(this HouseofTutorContext db) =>
-await db.AcademicSettings.AsNoTracking().FirstOrDefaultAsync()
+        await db.AcademicSettings.AsNoTracking().FirstOrDefaultAsync()
         ?? throw new InvalidOperationException(
             "Academic settings are missing. Run Database/002_Academic_Performance.sql.");
 

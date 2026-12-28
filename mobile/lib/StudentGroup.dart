@@ -5,6 +5,7 @@ import 'package:house_of_tutor/AttendanceWidgets.dart' show attendanceDanger, op
 import 'package:house_of_tutor/GroupClassList.dart';
 import 'package:house_of_tutor/StudentDrawer.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/TutorLeaveInfo.dart';
 
 // ====================================================================
 // SHARED VALUES AND HELPERS
@@ -1348,6 +1349,8 @@ class _StudentGroupState extends State<StudentGroup> {
                 enabled: !tutorsLoading && tutors.isNotEmpty,
                 onChanged: onTutorChanged,
               ),
+              if (selectedTutorId != null)
+                TutorLeaveInfo(tutorId: selectedTutorId),
               const SizedBox(height: 16),
               _label('Course *'),
               _dropdown(

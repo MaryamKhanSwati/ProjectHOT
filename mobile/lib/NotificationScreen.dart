@@ -2,6 +2,7 @@ import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/IndividualMakeups.dart';
 import 'package:house_of_tutor/Recommendations.dart';
+import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/StudentAttendanceVerify.dart';
 import 'package:house_of_tutor/TutorGroupAttendance.dart';
 import 'package:house_of_tutor/TutorAssessmentDetail.dart';
@@ -225,6 +226,11 @@ class _NotificationScreenState extends State<NotificationScreen>
       }
     }
 
+    // Reschedule and preschedule requests.
+    if (route == 'notification' && (role == 'student' || role == 'tutor')) {
+      return ScheduleRequestsScreen(
+          role: role == 'tutor' ? 'Tutor' : 'Student');
+    }
     if (route == 'individualmakeups' && (role == 'tutor' || role == 'student')) {
       return IndividualMakeups(tutor: role == 'tutor');
     }
@@ -286,6 +292,8 @@ class _NotificationScreenState extends State<NotificationScreen>
       case 'requestaccepted':
       case 'requestrejected':
         return 'Class request';
+      case 'tutorleave':
+        return 'Schedule';
       case 'upcomingclassreminder':
       case 'classrescheduled':
         return 'Class update';
@@ -326,6 +334,8 @@ class _NotificationScreenState extends State<NotificationScreen>
         return Icons.highlight_off_rounded;
       case 'classrescheduled':
         return Icons.update_rounded;
+      case 'tutorleave':
+        return Icons.beach_access;
       case 'paymentrecorded':
         return Icons.payments_outlined;
       case 'upcomingclassreminder':

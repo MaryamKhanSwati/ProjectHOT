@@ -120,23 +120,21 @@ class _StudentTodayClassesState extends State<StudentTodayClasses> {
 
   // =========================================================
   // COMMON PICKER
-  // Offers only the slots that are free for student and tutor.
+  // Free slot, or a date and time chosen by hand.
   // =========================================================
 
   Future<void> _openScheduleDialog({
     required TodayClass item,
     required bool isReschedule,
   }) async {
-    final message = await showReschedulePicker(
+    final sent = await showScheduleSheet(
       context,
+      side: 'Student',
       requestId: item.requestId,
-      isReschedule: isReschedule,
-      courseName: item.courseName,
-      tutorName: item.tutorName,
+      type: isReschedule ? 'Reschedule' : 'Preschedule',
+      style: ScheduleSheetStyle.studentToday,
     );
-    if (message == null || !mounted) return;
-    _showMessage(message, isError: false);
-    await fetchTodayClasses();
+    if (sent && mounted) await fetchTodayClasses();
   }
 
   // =========================================================

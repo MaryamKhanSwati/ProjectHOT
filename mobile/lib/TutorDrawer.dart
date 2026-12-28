@@ -16,6 +16,7 @@ import 'package:house_of_tutor/ClassCancellationRequestsScreen.dart';
 import 'package:house_of_tutor/TutorCancelledClasses.dart';
 import 'package:house_of_tutor/TutorCourseMarkAsDone.dart';
 import 'package:house_of_tutor/TutorDashboard.dart';
+import 'package:house_of_tutor/TutorLeaveScreen.dart';
 import 'package:house_of_tutor/TutorGroupAttendance.dart';
 import 'package:house_of_tutor/TutorHistory.dart';
 import 'package:house_of_tutor/TutorMyStudents.dart';
@@ -315,6 +316,15 @@ class TutorDrawer extends StatelessWidget {
                       context,
                       const TutorCancelledClasses(),
                     );
+                  },
+                ),
+
+                // HOLIDAYS & LEAVE
+                drawerItem(
+                  icon: Icons.beach_access,
+                  title: "Holidays & Leave",
+                  onTap: () {
+                    pushPage(context, const TutorLeaveScreen());
                   },
                 ),
 

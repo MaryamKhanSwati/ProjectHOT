@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/TutorLeaveInfo.dart';
 
 // ============================================================
 // SMART TUTOR REPLACEMENT - STUDENT SCREENS
@@ -1252,20 +1253,26 @@ class _SelectAnotherTutorScreenState extends State<SelectAnotherTutorScreen> {
                           final int? tid = t is Map
                               ? (t['tutor_id'] as num?)?.toInt()
                               : null;
-                          return GestureDetector(
-                            onTap: tid == null
-                                ? null
-                                : () =>
-                                    setState(() => selectedTutorId = tid),
-                            child: RecommendedTutorCard(
-                              tutor: t,
-                              selected:
-                                  selectedTutorId != null && selectedTutorId == tid,
-                              onSelect: tid == null
-                                  ? null
-                                  : () =>
-                                      setState(() => selectedTutorId = tid),
-                            ),
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              GestureDetector(
+                                onTap: tid == null
+                                    ? null
+                                    : () =>
+                                        setState(() => selectedTutorId = tid),
+                                child: RecommendedTutorCard(
+                                  tutor: t,
+                                  selected: selectedTutorId != null &&
+                                      selectedTutorId == tid,
+                                  onSelect: tid == null
+                                      ? null
+                                      : () =>
+                                          setState(() => selectedTutorId = tid),
+                                ),
+                              ),
+                              TutorLeaveInfo(tutorId: tid),
+                            ],
                           );
                         }),
                         const SizedBox(height: 80),

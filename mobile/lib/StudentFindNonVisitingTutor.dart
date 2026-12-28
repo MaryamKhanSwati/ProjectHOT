@@ -6,6 +6,7 @@ import 'package:house_of_tutor/CompareTutorsScreen.dart';
 import 'package:house_of_tutor/CompareWidgets.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/TutorLeaveInfo.dart';
 import 'package:house_of_tutor/services/format_slot.dart';
 import 'package:house_of_tutor/services/compare_selection_store.dart';
 
@@ -759,6 +760,11 @@ class _StudentFindTutorNonVisitingState
   }) {
     if (selectedTutorIds.isEmpty) {
       _showMessage('Please select at least one tutor first.');
+      return;
+    }
+
+    if (selectedTutorIds.any((id) => isWeeklyDayOff(id, day, time))) {
+      _showMessage("This is the tutor's weekly day off.");
       return;
     }
 
@@ -1799,11 +1805,6 @@ class _StudentFindTutorNonVisitingState
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Ask a student to recommend a tutor',
-            onPressed: () => askStudentsToRecommend(context, widget.courseId),
-            icon: const Icon(Icons.group_outlined, color: Colors.black87),
-          ),
-          IconButton(
             onPressed: isLoading ? null : () => fetchTutors(),
             icon: const Icon(
               Icons.refresh,
@@ -1829,10 +1830,18 @@ class _StudentFindTutorNonVisitingState
                         children: [
                           _buildInformationBanner(),
                           const SizedBox(height: 13),
+                          if (widget.recommendedTutorId != null)
+                            RecommendedBanner(
+                                tutorId: widget.recommendedTutorId!,
+                                tutors: tutorsList),
                           _buildSearchField(),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(onPressed: _showAdvancedFilters, icon: const Icon(Icons.tune), label: const Text('Advanced filters')),
                           const SizedBox(height: 12),
+                          AskStudentButton(
+                              courseId: widget.courseId,
+                              courseName: widget.courseName),
+                          const SizedBox(height: 6),
                           LevelSelector(
                             value: selectedLevel,
                             onChanged: (level) {
@@ -2227,6 +2236,9 @@ class _StudentFindTutorNonVisitingState
             ? tutor['programming_languages']
             : [];
 
+    final bool isRecommended =
+        tutorId != null && tutorId == widget.recommendedTutorId;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
       padding: const EdgeInsets.all(15),
@@ -2234,12 +2246,14 @@ class _StudentFindTutorNonVisitingState
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(
-          color: selected
+          color: isRecommended
+              ? recommendedColor
+              : selected
               ? primaryColor
               : isComparing
                   ? const Color(0xFF7FC8BC)
                   : Colors.grey.shade200,
-          width: selected ? 1.5 : (isComparing ? 1.3 : 1),
+          width: isRecommended ? 2 : selected ? 1.5 : (isComparing ? 1.3 : 1),
         ),
         boxShadow: [
           BoxShadow(
@@ -2252,6 +2266,7 @@ class _StudentFindTutorNonVisitingState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isRecommended) const TopPickBadge(),
           TutorHistoryNote(tutor: tutor),
           // HEADER
           Row(
@@ -2744,6 +2759,8 @@ class _StudentFindTutorNonVisitingState
               ),
             ),
           ),
+
+          TutorLeaveInfo(tutorId: tutorId, day: day, time: time),
 
           if (selectedTutorIds.isNotEmpty && !canSelect)
             const Padding(

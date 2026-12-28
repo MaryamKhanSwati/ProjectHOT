@@ -6,7 +6,7 @@ import 'package:house_of_tutor/TutorStudentRequest.dart';
 import 'package:house_of_tutor/TutorTodayClasses.dart';
 import 'package:house_of_tutor/TutorAddSubject.dart';
 import 'package:house_of_tutor/NotificationBell.dart';
-import 'package:house_of_tutor/TutorNotification.dart';
+import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/ChatBadgeButton.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 
@@ -115,7 +115,7 @@ class _TutorHomeState extends State<TutorHome> {
   Future<void> openScheduleRequests() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const TutorNotification()),
+      MaterialPageRoute(builder: (_) => const ScheduleRequestsScreen(role: 'Tutor')),
     );
     // An accepted request changes the weekly grid.
     if (mounted) await loadSchedule();

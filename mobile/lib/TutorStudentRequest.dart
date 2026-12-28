@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:house_of_tutor/TutorAddSubject.dart';
 import 'package:house_of_tutor/TutorDrawer.dart';
 import 'package:house_of_tutor/TutorHome.dart';
-import 'package:house_of_tutor/TutorNotification.dart';
+import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/TutorStudentProfile.dart';
 import 'package:house_of_tutor/TutorTodayClasses.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -1519,7 +1519,7 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const TutorNotification(),
+                  builder: (_) => const ScheduleRequestsScreen(role: 'Tutor'),
                 ),
               );
             },

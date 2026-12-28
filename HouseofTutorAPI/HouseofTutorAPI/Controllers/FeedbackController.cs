@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using HouseofTutorAPI.Models;
 using HouseofTutorAPI.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -166,8 +166,15 @@ public class FeedbackController : ControllerBase
             .OrderByDescending(f => f.FeedbackDate).ThenByDescending(f => f.FeedbackId)
             .Select(f => new
             {
-                f.FeedbackId, f.StudentId, f.TutorId, f.CourseId, f.RequestGroupId,
-                f.Rating, f.Comment, f.FeedbackDate, f.FeedbackBy,
+                f.FeedbackId,
+                f.StudentId,
+                f.TutorId,
+                f.CourseId,
+                f.RequestGroupId,
+                f.Rating,
+                f.Comment,
+                f.FeedbackDate,
+                f.FeedbackBy,
                 StudentName = f.Student!.User!.FullName,
                 TutorName = f.Tutor!.User!.FullName,
                 CourseName = f.Course!.CourseTitle

@@ -20,6 +20,7 @@ public sealed class AcademicsController : ControllerBase
     private readonly HouseofTutorContext db;
     private readonly AcademicReportBuilder reports;
     private readonly SubmissionStorage storage;
+
     private readonly QuestionFileStorage questions;
 
     public AcademicsController(HouseofTutorContext db, AcademicReportBuilder reports, SubmissionStorage storage,
@@ -147,27 +148,7 @@ public sealed class AcademicsController : ControllerBase
         });
     }
 
-    /// <summary>A submitted file: the student who uploaded it or the tutor who set the work.</summary>
-    [Authorize(Roles = "Student,Tutor"), HttpGet("files/{fileId:int}")]
-    public async Task<IActionResult> Download(int fileId)
-    {
-        var file = await db.AssessmentSubmissionFiles.AsNoTracking()
-            .Include(f => f.AssessmentStudent).ThenInclude(s => s.Assessment)
-            .FirstOrDefaultAsync(f => f.FileId == fileId);
-        if (file == null) return NotFound(new { message = "File not found." });
-
-        bool allowed;
-        if (User.IsInRole("Student"))
-            allowed = await db.StudentIdOf(User.UserId()) == file.AssessmentStudent.StudentId;
-        else
-            allowed = (await db.ActiveTutor(User.UserId()))?.TutorId == file.AssessmentStudent.Assessment.TutorId;
-        // The same answer as a missing file, so ids cannot be probed.
-        var path = allowed ? storage.Find(file.StoredName) : null;
-        return path == null ? NotFound(new { message = "File not found." })
-            : PhysicalFile(path, file.ContentType, file.OriginalName);
-    }
-
-    /// <summary>The question paper: the tutor who set it, or an assigned student once published.</summary>
+    /// <summary>The tutor's question paper: an assigned student once published, or the tutor who set it.</summary>
     [Authorize(Roles = "Student,Tutor"), HttpGet("~/api/assessments/{id:int}/question-file")]
     public async Task<IActionResult> QuestionFile(int id)
     {
@@ -188,5 +169,25 @@ public sealed class AcademicsController : ControllerBase
         if (!new FileExtensionContentTypeProvider().TryGetContentType(path, out var type))
             type = "application/octet-stream";
         return PhysicalFile(path, type, Path.GetFileName(path));
+    }
+
+    /// <summary>A submitted file: the student who uploaded it or the tutor who set the work.</summary>
+    [Authorize(Roles = "Student,Tutor"), HttpGet("files/{fileId:int}")]
+    public async Task<IActionResult> Download(int fileId)
+    {
+        var file = await db.AssessmentSubmissionFiles.AsNoTracking()
+            .Include(f => f.AssessmentStudent).ThenInclude(s => s.Assessment)
+            .FirstOrDefaultAsync(f => f.FileId == fileId);
+        if (file == null) return NotFound(new { message = "File not found." });
+
+        bool allowed;
+        if (User.IsInRole("Student"))
+            allowed = await db.StudentIdOf(User.UserId()) == file.AssessmentStudent.StudentId;
+        else
+            allowed = (await db.ActiveTutor(User.UserId()))?.TutorId == file.AssessmentStudent.Assessment.TutorId;
+        // The same answer as a missing file, so ids cannot be probed.
+        var path = allowed ? storage.Find(file.StoredName) : null;
+        return path == null ? NotFound(new { message = "File not found." })
+            : PhysicalFile(path, file.ContentType, file.OriginalName);
     }
 }
