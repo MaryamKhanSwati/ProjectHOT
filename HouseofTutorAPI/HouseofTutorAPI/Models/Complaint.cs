@@ -15,4 +15,6 @@ public sealed class Complaint
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? ResolvedAt { get; set; }
+    /// <summary>Set when the complainant deletes it: hidden from users, kept for Admin.</summary>
+    public DateTime? WithdrawnAt { get; set; }
 }

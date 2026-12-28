@@ -1726,6 +1726,7 @@ public partial class HouseofTutorContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
             entity.Property(e => e.UpdatedAt).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
             entity.Property(e => e.ResolvedAt).HasColumnType("datetime2(0)").HasColumnName("resolved_at");
+            entity.Property(e => e.WithdrawnAt).HasColumnType("datetime2(0)").HasColumnName("withdrawn_at");
 
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.ComplainantUserId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Complaint_Complainant");
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.AccusedUserId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Complaint_Accused");

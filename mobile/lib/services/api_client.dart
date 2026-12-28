@@ -207,13 +207,14 @@ class ApiClient {
     Map<String, String>? headers,
   }) async {
     try {
-      return await http.delete(
-        _uri(path),
-        headers: await _headers(
-          withAuth: auth,
-          extraHeaders: headers,
-        ),
+      final reqHeaders = await _headers(
+        withAuth: auth,
+        extraHeaders: headers,
       );
+
+      return testClient != null
+          ? await testClient!.delete(_uri(path), headers: reqHeaders)
+          : await http.delete(_uri(path), headers: reqHeaders);
     } catch (e) {
       print('DELETE Error: $e');
 

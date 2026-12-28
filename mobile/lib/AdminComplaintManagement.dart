@@ -321,6 +321,14 @@ class _AdminComplaintManagementState
 
               const SizedBox(height: 8),
 
+              if (complaint['withdrawn_at'] != null) ...[
+                const Text(
+                  'Withdrawn by user',
+                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               Text(
                 'Course: ${complaint['course_name'] ?? 'General Complaint'}',
               ),
@@ -707,6 +715,12 @@ class _AdminComplaintDetailsScreenState
               'Complaint ID',
               complaint['complaint_id'],
             ),
+
+            if (complaint['withdrawn_at'] != null)
+              detailItem(
+                'Withdrawn by user',
+                formatDate(complaint['withdrawn_at']),
+              ),
 
             detailItem(
               'Complainant',

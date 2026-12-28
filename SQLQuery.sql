@@ -926,6 +926,7 @@ CREATE TABLE dbo.[Complaint] (
     [created_at] datetime2(0) NOT NULL CONSTRAINT [DF_Complaint_CreatedAt] DEFAULT (sysutcdatetime()),
     [updated_at] datetime2(0) NOT NULL CONSTRAINT [DF_Complaint_UpdatedAt] DEFAULT (sysutcdatetime()),
     [resolved_at] datetime2(0) NULL,
+    [withdrawn_at] datetime2(0) NULL,
     CONSTRAINT [PK_Complaint] PRIMARY KEY CLUSTERED ([complaint_id]),
     CONSTRAINT [CK_Complaint_NoSelfComplaint] CHECK ([complainant_user_id]<>[accused_user_id]),
     CONSTRAINT [CK_Complaint_OtherReason] CHECK ([complaint_reason]<>'Other' AND [other_reason] IS NULL OR [complaint_reason]='Other' AND [other_reason] IS NOT NULL AND len(ltrim(rtrim([other_reason])))>(0)),
