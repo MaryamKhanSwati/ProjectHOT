@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
+import 'package:house_of_tutor/PerformanceInsights.dart';
 
 /// One student's academic progress. The API decides who may open [path], so the
 /// same screen serves the student, the tutor, a parent and the admin.
@@ -19,10 +20,21 @@ class AcademicDashboard extends StatefulWidget {
 class _AcademicDashboardState extends State<AcademicDashboard> {
   late Future<dynamic> _report = AcademicService.get(widget.path);
   int? _courseId;
+  int _refreshCount = 0;
+
+  static const _parentPath = '/api/academics/parent/children/';
+
+  /// Set when a parent is looking at their child.
+  int? get _childId => widget.path.startsWith(_parentPath)
+      ? int.tryParse(widget.path.substring(_parentPath.length))
+      : null;
 
   Future<void> _reload() async {
     final next = AcademicService.get(widget.path);
-    setState(() => _report = next);
+    setState(() {
+      _report = next;
+      _refreshCount++;
+    });
     try {
       await next;
     } catch (_) {}
@@ -156,6 +168,12 @@ class _AcademicDashboardState extends State<AcademicDashboard> {
               alignment: Alignment.centerLeft,
               child: academicBadge('${a['status']}')),
         ]),
+      if (_childId != null)
+        PerformanceInsights(
+          viewer: 'parent',
+          studentId: _childId,
+          refreshKey: _refreshCount,
+        ),
     ];
   }
 

@@ -23,6 +23,8 @@ import 'package:house_of_tutor/TutorReplacementAssignments.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/in_app_notification_service.dart';
+import 'package:house_of_tutor/EarlyWarnings.dart';
+import 'package:house_of_tutor/StudyPlan.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -163,6 +165,12 @@ class _NotificationScreenState extends State<NotificationScreen>
     }
     if (route == 'tutorallclasses' && role == 'tutor') {
       return const TutorAllClasses();
+    }
+    if (route == 'earlywarnings' && role == 'tutor') {
+      return const EarlyWarnings();
+    }
+    if (route == 'studyplan' && role == 'student') {
+      return const StudyPlan();
     }
     if (route == 'tutorearnings' && role == 'tutor') {
       return const TutorEarningsDashboard();
@@ -317,6 +325,12 @@ class _NotificationScreenState extends State<NotificationScreen>
       case 'performancebelowthreshold':
       case 'monthlyreportavailable':
         return 'Progress';
+      case 'tutormonitoring':
+        return 'Account';
+      case 'studyreminder':
+        return 'Study plan';
+      case 'studyrecommendation':
+        return 'Study advice';
       default:
         return 'Notification';
     }
@@ -358,6 +372,12 @@ class _NotificationScreenState extends State<NotificationScreen>
       case 'performancebelowthreshold':
       case 'monthlyreportavailable':
         return Icons.insights;
+      case 'tutormonitoring':
+        return Icons.admin_panel_settings_outlined;
+      case 'studyreminder':
+        return Icons.event_available;
+      case 'studyrecommendation':
+        return Icons.school_outlined;
       default:
         return Icons.notifications_none_rounded;
     }

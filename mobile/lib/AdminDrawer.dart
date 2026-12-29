@@ -15,6 +15,7 @@ import 'package:house_of_tutor/LoginScreen.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/AdminVenueManagement.dart';
 import 'package:house_of_tutor/AdminTutorReplacement.dart';
+import 'package:house_of_tutor/AdminTutorMonitoring.dart';
 //import 'package:house_of_tutor/StudentRequestAdmin.dart';
 //import 'package:house_of_tutor/TutorRequestAdmin.dart';
 
@@ -254,6 +255,15 @@ class AdminDrawer extends StatelessWidget {
             title: "Compalint System",
             page: const AdminComplaintManagement(),
             color: Colors.green,
+          ),
+
+          // TUTOR MONITORING
+          _buildDrawerItem(
+            context,
+            icon: Icons.visibility,
+            title: "Tutor Monitoring",
+            page: const AdminTutorMonitoring(),
+            color: Colors.indigo,
           ),
 
           // ====================================================

@@ -23,6 +23,7 @@ import 'package:house_of_tutor/StudentMyFee.dart';
 import 'package:house_of_tutor/ClassCancellationRequestsScreen.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
+import 'package:house_of_tutor/StudyPlan.dart';
 //import 'package:house_of_tutor/studentunblockrequest.dart';
 
 class StudentDrawer extends StatelessWidget {
@@ -358,6 +359,20 @@ class StudentDrawer extends StatelessWidget {
                         MaterialPageRoute(
                           builder: (_) => const StudentAssessments(),
                         ),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.event_available,
+                    title: "Smart Study Plan",
+                    subtitle: "Daily study tasks, weak topics and progress",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const StudyPlan()),
                       );
                     },
                   ),

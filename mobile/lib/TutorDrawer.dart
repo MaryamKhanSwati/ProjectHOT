@@ -28,6 +28,8 @@ import 'package:house_of_tutor/services/academic_service.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/TutorReplacementAssignments.dart';
+import 'package:house_of_tutor/EarlyWarnings.dart';
+import 'package:house_of_tutor/TutorStudyPlans.dart';
 // import 'package:house_of_tutor/TutorUnblockRequest.dart'; // enable with the drawer item below
 
 class TutorDrawer extends StatelessWidget {
@@ -373,6 +375,24 @@ class TutorDrawer extends StatelessWidget {
                       context,
                       const StudentPerformanceScreen(tutorMode: true),
                     );
+                  },
+                ),
+
+                // EARLY WARNINGS
+                drawerItem(
+                  icon: Icons.warning_amber_rounded,
+                  title: "Early Warnings",
+                  onTap: () {
+                    pushPage(context, const EarlyWarnings());
+                  },
+                ),
+
+                // STUDY PLANS
+                drawerItem(
+                  icon: Icons.event_available,
+                  title: "Study Plans",
+                  onTap: () {
+                    pushPage(context, const TutorStudyPlans());
                   },
                 ),
 

@@ -10,6 +10,7 @@ import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/NotificationBell.dart';
 import 'package:house_of_tutor/ChatBadgeButton.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/StudyPlan.dart';
 
 class StudentHome extends StatefulWidget {
   const StudentHome({super.key});
@@ -1713,6 +1714,7 @@ class _StudentHomeState extends State<StudentHome> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const AnnouncementStrip(),
+                            const StudyPlanCard(),
                             buildSummaryCard(),
 
                             const SizedBox(height: 22),

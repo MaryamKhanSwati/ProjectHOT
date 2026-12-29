@@ -177,10 +177,16 @@ class AttendanceLoader extends StatelessWidget {
 // ====================================================================
 
 class AttendanceCard extends StatelessWidget {
-  const AttendanceCard({super.key, required this.children, this.onTap});
+  const AttendanceCard({
+    super.key,
+    required this.children,
+    this.onTap,
+    this.borderColor = attendanceBorder,
+  });
 
   final List<Widget> children;
   final VoidCallback? onTap;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +197,7 @@ class AttendanceCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: attendanceBorder),
+          side: BorderSide(color: borderColor),
         ),
         child: InkWell(
           onTap: onTap,

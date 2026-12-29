@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/TutorHome.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/EarlyWarnings.dart';
 
 class TutorDashboard extends StatefulWidget {
   const TutorDashboard({super.key});
@@ -177,6 +178,8 @@ class _TutorDashboardScreenState extends State<TutorDashboard> {
                         ),
 
                         const SizedBox(height: 25),
+
+                        const EarlyWarningCard(),
 
                         // ================ STUDENTS LIST =================
                         dashboard == null || dashboard!.students.isEmpty

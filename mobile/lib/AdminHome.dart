@@ -7,6 +7,7 @@ import 'package:house_of_tutor/AdminSubject.dart';
 import 'package:house_of_tutor/AdminApprovedTutor.dart';
 import 'package:house_of_tutor/AdminTutor.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/AdminTutorMonitoring.dart';
 
 class AdminHome extends StatefulWidget {//StatefulWidget – Aisi screen jiska data change ho sakta hai.
   const AdminHome({super.key});
@@ -673,6 +674,37 @@ class _AdminHomeState extends State<AdminHome> {
                       ),
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 15),
+
+                // =================================================
+                // TUTOR MONITORING
+                // =================================================
+
+                Card(
+                  margin: EdgeInsets.zero,
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xffEEF2FF),
+                      child: Icon(Icons.visibility, color: Color(0xff4F46E5)),
+                    ),
+                    title: const Text(
+                      "Tutor monitoring",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text("Supervise tutors and keep case notes"),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdminTutorMonitoring(),
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 20),

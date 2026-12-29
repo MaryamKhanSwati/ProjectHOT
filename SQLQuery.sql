@@ -1374,11 +1374,466 @@ GO
 SET NOEXEC OFF;
 GO
 
+/* Smart personalized study plan. Run once on HouseofTutorDb (safe to run again).
+   Run after TutorMonitoring.sql.
+   Adds three tables and two notification types. No existing data is changed. */
+SET QUOTED_IDENTIFIER ON;   -- needed for the filtered indexes
+SET ANSI_NULLS ON;
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+-- One row per student: study time, goals and reminder choices.
+IF OBJECT_ID('dbo.Study_Preference') IS NULL
+BEGIN
+    CREATE TABLE dbo.Study_Preference
+    (
+        student_id           int NOT NULL CONSTRAINT PK_Study_Preference PRIMARY KEY
+                                 CONSTRAINT FK_Study_Preference_Student REFERENCES dbo.Student(student_id),
+        daily_minutes        int NOT NULL,
+        study_days           varchar(30) NOT NULL,   -- for example Mon,Tue,Wed
+        preferred_time       time(0) NULL,
+        weekly_goal_minutes  int NOT NULL,
+        target_date          date NULL,
+        remind_daily         bit NOT NULL CONSTRAINT DF_Study_Preference_daily DEFAULT (1),
+        remind_weekly        bit NOT NULL CONSTRAINT DF_Study_Preference_weekly DEFAULT (1),
+        remind_assessments   bit NOT NULL CONSTRAINT DF_Study_Preference_assessments DEFAULT (1),
+        remind_revision      bit NOT NULL CONSTRAINT DF_Study_Preference_revision DEFAULT (1),
+        created_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_created DEFAULT (SYSUTCDATETIME()),
+        updated_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_updated DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT CK_Study_Preference_daily CHECK (daily_minutes BETWEEN 20 AND 480),
+        CONSTRAINT CK_Study_Preference_goal CHECK (weekly_goal_minutes BETWEEN 0 AND 3360)
+    );
+END;
+
+-- Advice from a tutor. The student adds it to the plan or dismisses it.
+IF OBJECT_ID('dbo.Study_Recommendation') IS NULL
+BEGIN
+    CREATE TABLE dbo.Study_Recommendation
+    (
+        recommendation_id  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Recommendation PRIMARY KEY,
+        student_id         int NOT NULL CONSTRAINT FK_Study_Recommendation_Student REFERENCES dbo.Student(student_id),
+        tutor_id           int NOT NULL CONSTRAINT FK_Study_Recommendation_Tutor REFERENCES dbo.Tutor(tutor_id),
+        course_id          int NOT NULL CONSTRAINT FK_Study_Recommendation_Course REFERENCES dbo.Course(course_id),
+        topic_id           int NULL CONSTRAINT FK_Study_Recommendation_Topic REFERENCES dbo.Course_Topic(topic_id),
+        kind               varchar(20) NOT NULL,
+        message            nvarchar(1000) NULL,
+        status             varchar(20) NOT NULL CONSTRAINT DF_Study_Recommendation_status DEFAULT ('Pending'),
+        created_at         datetime2(0) NOT NULL CONSTRAINT DF_Study_Recommendation_created DEFAULT (SYSUTCDATETIME()),
+        responded_at       datetime2(0) NULL,
+        CONSTRAINT CK_Study_Recommendation_kind CHECK (kind IN ('Practice','Revision','PlanChange','Feedback')),
+        CONSTRAINT CK_Study_Recommendation_status CHECK (status IN ('Pending','Accepted','Dismissed')),
+        CONSTRAINT CK_Study_Recommendation_content CHECK
+            ((kind IN ('Practice','Revision') AND topic_id IS NOT NULL)
+             OR (kind IN ('PlanChange','Feedback') AND message IS NOT NULL))
+    );
+    CREATE INDEX IX_Study_Recommendation_student ON dbo.Study_Recommendation(student_id, status);
+END;
+
+-- Self-study only. This is never attendance and never marks a topic as taught.
+IF OBJECT_ID('dbo.Study_Task') IS NULL
+BEGIN
+    CREATE TABLE dbo.Study_Task
+    (
+        study_task_id             int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Task PRIMARY KEY,
+        student_id                int NOT NULL CONSTRAINT FK_Study_Task_Student REFERENCES dbo.Student(student_id),
+        course_id                 int NOT NULL CONSTRAINT FK_Study_Task_Course REFERENCES dbo.Course(course_id),
+        topic_id                  int NOT NULL CONSTRAINT FK_Study_Task_Topic REFERENCES dbo.Course_Topic(topic_id),
+        activity                  varchar(20) NOT NULL,
+        task_date                 date NOT NULL,
+        minutes                   int NOT NULL,
+        priority                  varchar(10) NOT NULL,
+        status                    varchar(20) NOT NULL CONSTRAINT DF_Study_Task_status DEFAULT ('Pending'),
+        reason                    nvarchar(300) NOT NULL,
+        is_fixed                  bit NOT NULL CONSTRAINT DF_Study_Task_fixed DEFAULT (0),
+        rescheduled_from_task_id  int NULL CONSTRAINT FK_Study_Task_Previous REFERENCES dbo.Study_Task(study_task_id),
+        recommendation_id         int NULL CONSTRAINT FK_Study_Task_Recommendation
+                                      REFERENCES dbo.Study_Recommendation(recommendation_id),
+        created_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_created DEFAULT (SYSUTCDATETIME()),
+        completed_at              datetime2(0) NULL,
+        updated_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_updated DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT CK_Study_Task_activity CHECK (activity IN ('Study','Practice','Revision')),
+        CONSTRAINT CK_Study_Task_priority CHECK (priority IN ('High','Medium','Low')),
+        CONSTRAINT CK_Study_Task_minutes CHECK (minutes BETWEEN 1 AND 480),
+        CONSTRAINT CK_Study_Task_status CHECK (status IN ('Pending','Completed','Rescheduled','Removed')),
+        CONSTRAINT CK_Study_Task_completed CHECK
+            ((status = 'Completed' AND completed_at IS NOT NULL) OR (status <> 'Completed' AND completed_at IS NULL))
+    );
+    CREATE INDEX IX_Study_Task_student ON dbo.Study_Task(student_id, task_date);
+    -- The same topic cannot be planned twice on one day.
+    CREATE UNIQUE INDEX UX_Study_Task_live ON dbo.Study_Task(student_id, topic_id, task_date)
+        WHERE status IN ('Pending','Completed');
+END;
+
+DECLARE @name sysname, @definition nvarchar(max);
+SELECT @name = name, @definition = definition FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
+IF @name IS NOT NULL AND @definition NOT LIKE '%''StudyReminder''%'
+BEGIN
+    DECLARE @sql nvarchar(max) =
+        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
+        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
+        N' CHECK (' + @definition + N' OR [notification_type]=''StudyReminder'' OR [notification_type]=''StudyRecommendation'');';
+    EXEC sys.sp_executesql @sql;
+END;
+
+COMMIT TRANSACTION;
+PRINT N'Study plan tables are ready.';
+
+/* Tutor monitoring and supervision. Run once on HouseofTutorDb (safe to run again).
+   Run after ManualScheduling.sql.
+   Adds two tables and one notification type. No existing data is changed. */
+SET QUOTED_IDENTIFIER ON;   -- needed for the filtered index
+SET ANSI_NULLS ON;
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+IF OBJECT_ID('dbo.Tutor_Monitoring') IS NULL
+BEGIN
+    CREATE TABLE dbo.Tutor_Monitoring
+    (
+        monitoring_id       int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring PRIMARY KEY,
+        tutor_id            int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Tutor REFERENCES dbo.Tutor(tutor_id),
+        started_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Admin REFERENCES dbo.Users(user_id),
+        reason              varchar(80) NOT NULL,
+        description         nvarchar(2000) NOT NULL,
+        priority            varchar(10) NOT NULL CONSTRAINT DF_Tutor_Monitoring_priority DEFAULT ('Medium'),
+        start_date          date NOT NULL,
+        end_date            date NULL,
+        status              varchar(20) NOT NULL CONSTRAINT DF_Tutor_Monitoring_status DEFAULT ('Active'),
+        resolution          nvarchar(2000) NULL,
+        resolved_at         datetime2(0) NULL,
+        created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_created DEFAULT (SYSUTCDATETIME()),
+        updated_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_updated DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT CK_Tutor_Monitoring_status CHECK (status IN ('Active','UnderReview','Cleared','Suspended')),
+        CONSTRAINT CK_Tutor_Monitoring_priority CHECK (priority IN ('Low','Medium','High')),
+        CONSTRAINT CK_Tutor_Monitoring_dates CHECK (end_date IS NULL OR end_date >= start_date),
+        CONSTRAINT CK_Tutor_Monitoring_resolved CHECK
+            ((status = 'Cleared' AND resolved_at IS NOT NULL AND resolution IS NOT NULL)
+             OR (status <> 'Cleared' AND resolved_at IS NULL AND resolution IS NULL))
+    );
+    CREATE INDEX IX_Tutor_Monitoring_tutor ON dbo.Tutor_Monitoring(tutor_id, created_at);
+    -- One open case per tutor; cleared cases stay as history.
+    CREATE UNIQUE INDEX UX_Tutor_Monitoring_open ON dbo.Tutor_Monitoring(tutor_id) WHERE status <> 'Cleared';
+END;
+
+IF OBJECT_ID('dbo.Tutor_Monitoring_History') IS NULL
+BEGIN
+    CREATE TABLE dbo.Tutor_Monitoring_History
+    (
+        history_id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring_History PRIMARY KEY,
+        monitoring_id       int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_Case REFERENCES dbo.Tutor_Monitoring(monitoring_id),
+        entry_type          varchar(20) NOT NULL,
+        previous_status     varchar(20) NULL,
+        new_status          varchar(20) NULL,
+        details             nvarchar(2500) NOT NULL,
+        changed_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_User REFERENCES dbo.Users(user_id),
+        created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_History_created DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT CK_Tutor_Monitoring_History_type CHECK
+            (entry_type IN ('Started','StatusChange','Note','Edited','ProfileChange'))
+    );
+    CREATE INDEX IX_Tutor_Monitoring_History_case ON dbo.Tutor_Monitoring_History(monitoring_id, created_at);
+END;
+
+DECLARE @name sysname, @definition nvarchar(max);
+SELECT @name = name, @definition = definition FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
+IF @name IS NOT NULL AND @definition NOT LIKE '%''TutorMonitoring''%'
+BEGIN
+    DECLARE @sql nvarchar(max) =
+        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
+        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
+        N' CHECK (' + @definition + N' OR [notification_type]=''TutorMonitoring'');';
+    EXEC sys.sp_executesql @sql;
+END;
+
+COMMIT TRANSACTION;
+
+
 select * from Users
 select * from Student
 select * from Tutor
+select * from Course
 select * from Student_Favourite_tutor
+SELECT * FROM rEQUEST WHERE CLASS_DATE ='2027-1-4';
 
+UPDATE REQUEST SET CLASS_DATE='2026-12-30' WHERE REQUEST_ID =19;
 
-
+--Admin
 Insert into Users Values ('Admin', 'admin@gmail.com', 'Admin' ,'Admin','Admin@123','Admin','Active', GETDATE());
+
+--course topic of Se
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(1, 'Introduction to Software Engineering', 'Understanding the fundamentals, principles, objectives, and importance of software engineering.', 1, 'Active', GETDATE()),
+(1, 'Software Development Life Cycle (SDLC)', 'Study of different phases of software development including planning, analysis, design, implementation, testing, and maintenance.', 2, 'Active', GETDATE()),
+(1, 'Software Process Models', 'Understanding Waterfall, Incremental, Spiral, Prototype, V-Model, and Agile development models.', 3, 'Active', GETDATE()),
+(1, 'Requirements Engineering', 'Learning requirement gathering, analysis, documentation, validation, and management techniques.', 4, 'Active', GETDATE()),
+(1, 'Software Requirement Specification (SRS)', 'Understanding the structure, components, functional requirements, and non-functional requirements of SRS documents.', 5, 'Active', GETDATE()),
+(1, 'Software Design Principles', 'Study of abstraction, modularity, cohesion, coupling, encapsulation, and other software design principles.', 6, 'Active', GETDATE()),
+(1, 'Unified Modeling Language (UML)', 'Learning UML diagrams including use case, class, sequence, activity, and state diagrams.', 7, 'Active', GETDATE()),
+(1, 'Software Architecture', 'Understanding software architecture styles, architectural patterns, layered architecture, and client-server architecture.', 8, 'Active', GETDATE()),
+(1, 'Object-Oriented Software Engineering', 'Study of object-oriented concepts including classes, objects, inheritance, polymorphism, abstraction, and encapsulation.', 9, 'Active', GETDATE()),
+(1, 'Software Testing Fundamentals', 'Understanding software testing principles, testing levels, test cases, and testing techniques.', 10, 'Active', GETDATE()),
+(1, 'Unit Testing and Integration Testing', 'Learning unit testing, integration testing, test-driven development, and testing individual software components.', 11, 'Active', GETDATE()),
+(1, 'System Testing and Acceptance Testing', 'Study of system testing, acceptance testing, regression testing, and validation techniques.', 12, 'Active', GETDATE()),
+(1, 'Software Quality Assurance', 'Understanding software quality standards, quality control, quality assurance, and software reliability.', 13, 'Active', GETDATE()),
+(1, 'Software Project Management', 'Learning project planning, scheduling, cost estimation, resource allocation, and project monitoring.', 14, 'Active', GETDATE()),
+(1, 'Agile Software Development', 'Understanding Agile principles, Scrum framework, sprints, product backlog, and team collaboration.', 15, 'Active', GETDATE()),
+(1, 'Software Maintenance and Evolution', 'Study of corrective, adaptive, perfective, and preventive software maintenance.', 16, 'Active', GETDATE()),
+(1, 'Software Configuration Management', 'Understanding version control, Git, change management, configuration identification, and release management.', 17, 'Active', GETDATE()),
+(1, 'Software Risk Management', 'Identifying, analyzing, prioritizing, and managing risks during software development projects.', 18, 'Active', GETDATE()),
+(1, 'Software Metrics and Estimation', 'Learning software measurement, function points, LOC, productivity metrics, and effort estimation techniques.', 19, 'Active', GETDATE()),
+(1, 'DevOps and Software Deployment', 'Understanding continuous integration, continuous delivery, deployment pipelines, and software release processes.', 20, 'Active', GETDATE());
+
+--Math
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(2, 'Introduction to Mathematics', 'Understanding fundamental mathematical concepts, principles, and their applications in engineering and computing.', 1, 'Active', GETDATE()),
+(2, 'Set Theory and Operations', 'Study of sets, subsets, union, intersection, complement, Cartesian products, and set operations.', 2, 'Active', GETDATE()),
+(2, 'Relations and Functions', 'Understanding relations, types of functions, domain, range, composition, and inverse functions.', 3, 'Active', GETDATE()),
+(2, 'Logic and Propositions', 'Study of propositional logic, logical operators, truth tables, tautologies, contradictions, and logical equivalence.', 4, 'Active', GETDATE()),
+(2, 'Matrices and Matrix Operations', 'Learning matrix types, addition, subtraction, multiplication, transpose, and inverse of matrices.', 5, 'Active', GETDATE()),
+(2, 'Determinants and Linear Equations', 'Understanding determinants, properties of determinants, and solving systems of linear equations.', 6, 'Active', GETDATE()),
+(2, 'Vectors and Vector Operations', 'Study of vectors, vector addition, scalar multiplication, dot product, and cross product.', 7, 'Active', GETDATE()),
+(2, 'Limits and Continuity', 'Understanding limits, one-sided limits, continuity, discontinuity, and their mathematical applications.', 8, 'Active', GETDATE()),
+(2, 'Differentiation', 'Learning derivatives, differentiation rules, chain rule, product rule, quotient rule, and applications.', 9, 'Active', GETDATE()),
+(2, 'Applications of Derivatives', 'Study of maxima, minima, rate of change, optimization, and curve analysis using derivatives.', 10, 'Active', GETDATE()),
+(2, 'Integration', 'Understanding indefinite and definite integration, integration rules, substitution, and integration by parts.', 11, 'Active', GETDATE()),
+(2, 'Applications of Integration', 'Learning applications of integration including area under curves and evaluation of mathematical problems.', 12, 'Active', GETDATE()),
+(2, 'Differential Equations', 'Study of ordinary differential equations, order, degree, and methods for solving first-order differential equations.', 13, 'Active', GETDATE()),
+(2, 'Probability Theory', 'Understanding probability rules, conditional probability, independent events, and Bayes theorem.', 14, 'Active', GETDATE()),
+(2, 'Statistics and Data Analysis', 'Learning mean, median, mode, variance, standard deviation, and interpretation of statistical data.', 15, 'Active', GETDATE()),
+(2, 'Permutations and Combinations', 'Study of counting principles, factorials, permutations, combinations, and their applications.', 16, 'Active', GETDATE()),
+(2, 'Discrete Mathematics', 'Understanding discrete structures, mathematical reasoning, sequences, and mathematical applications in computing.', 17, 'Active', GETDATE()),
+(2, 'Graph Theory', 'Study of graphs, vertices, edges, paths, cycles, trees, and graph applications in computer science.', 18, 'Active', GETDATE()),
+(2, 'Boolean Algebra', 'Understanding Boolean expressions, Boolean laws, logical simplification, and applications in digital systems.', 19, 'Active', GETDATE()),
+(2, 'Numerical Methods', 'Learning numerical solutions, approximation techniques, error analysis, and numerical methods for mathematical problems.', 20, 'Active', GETDATE());
+
+--Physic
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(3, 'Introduction to Physics', 'Understanding fundamental concepts, branches, and applications of physics.', 1, 'Active', GETDATE()),
+(3, 'Physical Quantities and Measurements', 'Study of physical quantities, SI units, dimensions, and measurement systems.', 2, 'Active', GETDATE()),
+(3, 'Vectors and Scalars', 'Understanding scalar and vector quantities, vector addition, and resolution.', 3, 'Active', GETDATE()),
+(3, 'Motion and Kinematics', 'Study of displacement, velocity, acceleration, and equations of motion.', 4, 'Active', GETDATE()),
+(3, 'Newton Laws of Motion', 'Understanding Newton first, second, and third laws of motion.', 5, 'Active', GETDATE()),
+(3, 'Work, Energy and Power', 'Study of work, kinetic energy, potential energy, and power.', 6, 'Active', GETDATE()),
+(3, 'Momentum and Collisions', 'Understanding linear momentum, impulse, and elastic and inelastic collisions.', 7, 'Active', GETDATE()),
+(3, 'Circular Motion', 'Study of angular velocity, centripetal force, and circular motion.', 8, 'Active', GETDATE()),
+(3, 'Gravitation', 'Understanding gravitational force, gravitational field, and planetary motion.', 9, 'Active', GETDATE()),
+(3, 'Simple Harmonic Motion', 'Study of oscillations, frequency, time period, and amplitude.', 10, 'Active', GETDATE()),
+(3, 'Waves and Sound', 'Understanding wave motion, wave properties, sound waves, and Doppler effect.', 11, 'Active', GETDATE()),
+(3, 'Heat and Thermodynamics', 'Study of temperature, heat transfer, laws of thermodynamics, and thermal energy.', 12, 'Active', GETDATE()),
+(3, 'Electrostatics', 'Understanding electric charges, electric fields, electric potential, and Coulombs law.', 13, 'Active', GETDATE()),
+(3, 'Current Electricity', 'Study of electric current, resistance, voltage, power, and Ohms law.', 14, 'Active', GETDATE()),
+(3, 'Magnetism', 'Understanding magnetic fields, magnetic forces, and electromagnetic effects.', 15, 'Active', GETDATE()),
+(3, 'Electromagnetic Induction', 'Study of Faradays law, Lenz law, and induced electromotive force.', 16, 'Active', GETDATE()),
+(3, 'Optics and Light', 'Understanding reflection, refraction, lenses, mirrors, and optical instruments.', 17, 'Active', GETDATE()),
+(3, 'Modern Physics', 'Introduction to quantum physics, atomic structure, and photoelectric effect.', 18, 'Active', GETDATE()),
+(3, 'Nuclear Physics', 'Study of radioactivity, nuclear reactions, fission, and fusion.', 19, 'Active', GETDATE()),
+(3, 'Semiconductor Physics', 'Understanding conductors, insulators, semiconductors, diodes, and transistors.', 20, 'Active', GETDATE());
+
+--OOP
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(4, 'Introduction to Object-Oriented Programming', 'Understanding OOP concepts, programming approaches, and object-oriented principles.', 1, 'Active', GETDATE()),
+(4, 'Classes and Objects', 'Learning class creation, object initialization, attributes, and methods.', 2, 'Active', GETDATE()),
+(4, 'Constructors and Destructors', 'Understanding default constructors, parameterized constructors, copy constructors, and destructors.', 3, 'Active', GETDATE()),
+(4, 'Encapsulation and Data Hiding', 'Study of encapsulation, access modifiers, and protecting class data.', 4, 'Active', GETDATE()),
+(4, 'Inheritance', 'Understanding single, multiple, multilevel, hierarchical, and hybrid inheritance.', 5, 'Active', GETDATE()),
+(4, 'Polymorphism', 'Learning compile-time and runtime polymorphism and method overriding.', 6, 'Active', GETDATE()),
+(4, 'Abstraction', 'Understanding abstract classes, interfaces, and abstraction techniques.', 7, 'Active', GETDATE()),
+(4, 'Function and Operator Overloading', 'Study of function overloading and operator overloading.', 8, 'Active', GETDATE()),
+(4, 'Static Members', 'Understanding static variables, static methods, and class-level members.', 9, 'Active', GETDATE()),
+(4, 'Friend Functions and Classes', 'Learning friend functions and friend classes with practical examples.', 10, 'Active', GETDATE()),
+(4, 'Association, Aggregation and Composition', 'Understanding relationships between objects and classes.', 11, 'Active', GETDATE()),
+(4, 'Virtual Functions', 'Study of virtual functions, pure virtual functions, and dynamic binding.', 12, 'Active', GETDATE()),
+(4, 'Exception Handling', 'Learning try, catch, throw, and handling runtime errors.', 13, 'Active', GETDATE()),
+(4, 'File Handling', 'Understanding file reading, writing, opening, and closing operations.', 14, 'Active', GETDATE()),
+(4, 'Templates and Generic Programming', 'Study of function templates and class templates.', 15, 'Active', GETDATE()),
+(4, 'Pointers and Dynamic Memory Allocation', 'Understanding pointers, memory management, and dynamic allocation.', 16, 'Active', GETDATE()),
+(4, 'Object-Oriented Design Principles', 'Learning SOLID principles and reusable object-oriented design.', 17, 'Active', GETDATE()),
+(4, 'UML Class Diagrams', 'Understanding class diagrams, relationships, and object-oriented modeling.', 18, 'Active', GETDATE()),
+(4, 'Design Patterns', 'Introduction to Singleton, Factory, Observer, and other common design patterns.', 19, 'Active', GETDATE()),
+(4, 'OOP Practical Projects', 'Applying OOP concepts to develop real-world object-oriented applications.', 20, 'Active', GETDATE());
+
+--Pf
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(5, 'Introduction to Programming', 'Understanding programming languages, algorithms, and problem-solving fundamentals.', 1, 'Active', GETDATE()),
+(5, 'Introduction to Algorithms and Flowcharts', 'Learning algorithms, pseudocode, and flowchart symbols.', 2, 'Active', GETDATE()),
+(5, 'Variables and Data Types', 'Understanding variables, constants, primitive data types, and type conversion.', 3, 'Active', GETDATE()),
+(5, 'Input and Output Operations', 'Learning how to accept user input and display program output.', 4, 'Active', GETDATE()),
+(5, 'Operators and Expressions', 'Study of arithmetic, relational, logical, assignment, and bitwise operators.', 5, 'Active', GETDATE()),
+(5, 'Conditional Statements', 'Understanding if, if-else, nested if, and switch statements.', 6, 'Active', GETDATE()),
+(5, 'Loops and Iteration', 'Learning for, while, and do-while loops.', 7, 'Active', GETDATE()),
+(5, 'Nested Loops and Patterns', 'Understanding nested loops and generating different programming patterns.', 8, 'Active', GETDATE()),
+(5, 'Functions and Modular Programming', 'Learning function declaration, definition, calling, and modular programming.', 9, 'Active', GETDATE()),
+(5, 'Function Parameters and Return Values', 'Understanding arguments, parameters, return types, and passing values.', 10, 'Active', GETDATE()),
+(5, 'Arrays', 'Study of one-dimensional and multidimensional arrays.', 11, 'Active', GETDATE()),
+(5, 'Strings and String Operations', 'Understanding string manipulation, searching, and common string functions.', 12, 'Active', GETDATE()),
+(5, 'Pointers and References', 'Introduction to memory addresses, pointers, and references.', 13, 'Active', GETDATE()),
+(5, 'Structures and Enumerations', 'Learning user-defined data types, structures, and enumerations.', 14, 'Active', GETDATE()),
+(5, 'Recursion', 'Understanding recursive functions and solving problems using recursion.', 15, 'Active', GETDATE()),
+(5, 'File Input and Output', 'Learning basic file handling and data storage operations.', 16, 'Active', GETDATE()),
+(5, 'Debugging and Error Handling', 'Understanding syntax, logical, and runtime errors and debugging techniques.', 17, 'Active', GETDATE()),
+(5, 'Searching and Sorting Basics', 'Learning linear search, binary search, and basic sorting techniques.', 18, 'Active', GETDATE()),
+(5, 'Problem Solving Techniques', 'Applying logical thinking and programming concepts to solve computational problems.', 19, 'Active', GETDATE()),
+(5, 'Programming Practical Projects', 'Developing small programming applications using fundamental programming concepts.', 20, 'Active', GETDATE());
+
+--coal
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(6, 'Introduction to Computer Organization and Assembly Language', 'Understanding computer organization, architecture, and assembly language fundamentals.', 1, 'Active', GETDATE()),
+(6, 'Computer Number Systems', 'Study of binary, decimal, octal, hexadecimal systems, and conversions.', 2, 'Active', GETDATE()),
+(6, 'Binary Arithmetic and Logic Operations', 'Understanding binary addition, subtraction, multiplication, division, and logical operations.', 3, 'Active', GETDATE()),
+(6, 'Data Representation and Storage', 'Learning signed numbers, unsigned numbers, character representation, and data storage.', 4, 'Active', GETDATE()),
+(6, 'Boolean Algebra and Logic Gates', 'Study of Boolean expressions, logic gates, and digital logic operations.', 5, 'Active', GETDATE()),
+(6, 'Basic Computer Organization', 'Understanding CPU, memory, input devices, output devices, and system buses.', 6, 'Active', GETDATE()),
+(6, 'CPU Registers and Instruction Cycle', 'Learning processor registers, fetch, decode, and execute cycles.', 7, 'Active', GETDATE()),
+(6, 'Introduction to Assembly Language', 'Understanding assembly language syntax, instructions, and programming structure.', 8, 'Active', GETDATE()),
+(6, 'Assembly Language Instructions', 'Study of data movement, arithmetic, logical, and control instructions.', 9, 'Active', GETDATE()),
+(6, 'Addressing Modes', 'Understanding immediate, direct, indirect, register, and indexed addressing modes.', 10, 'Active', GETDATE()),
+(6, 'Memory Organization', 'Study of memory hierarchy, RAM, ROM, cache, and memory addressing.', 11, 'Active', GETDATE()),
+(6, 'Stack and Stack Operations', 'Understanding stack memory, PUSH, POP, and stack-based operations.', 12, 'Active', GETDATE()),
+(6, 'Procedures and Subroutines', 'Learning procedure declaration, calling conventions, and returning from procedures.', 13, 'Active', GETDATE()),
+(6, 'Conditional and Unconditional Jumps', 'Understanding jump instructions, branching, and decision-making in assembly language.', 14, 'Active', GETDATE()),
+(6, 'Loops in Assembly Language', 'Learning loop instructions and implementing iterative operations.', 15, 'Active', GETDATE()),
+(6, 'Interrupts and Input Output Operations', 'Understanding hardware interrupts, software interrupts, and I/O communication.', 16, 'Active', GETDATE()),
+(6, 'Assembly Language Arrays and Strings', 'Learning array processing and string manipulation in assembly language.', 17, 'Active', GETDATE()),
+(6, 'Macros and Modular Assembly Programming', 'Understanding macros, reusable code, and modular assembly programming.', 18, 'Active', GETDATE()),
+(6, 'Processor Architecture and Instruction Formats', 'Study of instruction formats, processor components, and execution mechanisms.', 19, 'Active', GETDATE()),
+(6, 'Assembly Language Practical Projects', 'Applying assembly language concepts to develop practical low-level programs.', 20, 'Active', GETDATE());
+
+--DSA
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(7, 'Introduction to Data Structures and Algorithms', 'Understanding data structures, algorithms, and their importance in programming.', 1, 'Active', GETDATE()),
+(7, 'Algorithm Analysis and Complexity', 'Learning time complexity, space complexity, Big O, Big Omega, and Big Theta notation.', 2, 'Active', GETDATE()),
+(7, 'Arrays and Array Operations', 'Study of array traversal, insertion, deletion, searching, and updating.', 3, 'Active', GETDATE()),
+(7, 'Linked Lists', 'Understanding singly linked lists, doubly linked lists, and circular linked lists.', 4, 'Active', GETDATE()),
+(7, 'Stacks and Stack Applications', 'Learning stack implementation using arrays and linked lists and its applications.', 5, 'Active', GETDATE()),
+(7, 'Queues and Queue Applications', 'Study of simple queues, circular queues, priority queues, and dequeues.', 6, 'Active', GETDATE()),
+(7, 'Recursion and Backtracking', 'Understanding recursive algorithms and backtracking problem-solving techniques.', 7, 'Active', GETDATE()),
+(7, 'Searching Algorithms', 'Learning linear search, binary search, and other searching techniques.', 8, 'Active', GETDATE()),
+(7, 'Sorting Algorithms', 'Study of bubble sort, selection sort, insertion sort, merge sort, and quick sort.', 9, 'Active', GETDATE()),
+(7, 'Trees and Binary Trees', 'Understanding tree terminology, binary trees, and tree traversal techniques.', 10, 'Active', GETDATE()),
+(7, 'Binary Search Trees', 'Learning BST insertion, deletion, searching, and traversal operations.', 11, 'Active', GETDATE()),
+(7, 'AVL Trees and Balanced Trees', 'Understanding tree balancing, rotations, and AVL tree operations.', 12, 'Active', GETDATE()),
+(7, 'Heaps and Priority Queues', 'Study of min heaps, max heaps, heap operations, and heap sort.', 13, 'Active', GETDATE()),
+(7, 'Hashing and Hash Tables', 'Understanding hash functions, collision resolution, and hash table implementation.', 14, 'Active', GETDATE()),
+(7, 'Graphs and Graph Representation', 'Learning directed, undirected, weighted graphs, adjacency matrices, and adjacency lists.', 15, 'Active', GETDATE()),
+(7, 'Graph Traversal Algorithms', 'Study of breadth-first search and depth-first search algorithms.', 16, 'Active', GETDATE()),
+(7, 'Shortest Path Algorithms', 'Understanding Dijkstra algorithm, Bellman-Ford algorithm, and shortest path problems.', 17, 'Active', GETDATE()),
+(7, 'Minimum Spanning Trees', 'Learning Prim and Kruskal algorithms for minimum spanning trees.', 18, 'Active', GETDATE()),
+(7, 'Greedy and Dynamic Programming', 'Understanding greedy strategies, memoization, and dynamic programming techniques.', 19, 'Active', GETDATE()),
+(7, 'DSA Practical Problem Solving', 'Applying data structures and algorithms to solve real-world computational problems.', 20, 'Active', GETDATE());
+
+--WEB
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(8, 'Introduction to Web Engineering', 'Understanding web engineering concepts, web applications, and development processes.', 1, 'Active', GETDATE()),
+(8, 'Internet and World Wide Web', 'Learning internet architecture, web protocols, browsers, servers, and web communication.', 2, 'Active', GETDATE()),
+(8, 'HTML Fundamentals', 'Understanding HTML structure, elements, tags, attributes, and document organization.', 3, 'Active', GETDATE()),
+(8, 'HTML Forms and Semantic Elements', 'Learning forms, input controls, validation, and semantic HTML elements.', 4, 'Active', GETDATE()),
+(8, 'CSS Fundamentals', 'Understanding selectors, properties, colors, backgrounds, borders, and styling.', 5, 'Active', GETDATE()),
+(8, 'CSS Layout and Responsive Design', 'Learning Flexbox, Grid, media queries, and responsive web layouts.', 6, 'Active', GETDATE()),
+(8, 'JavaScript Fundamentals', 'Understanding variables, data types, operators, conditions, loops, and functions.', 7, 'Active', GETDATE()),
+(8, 'DOM Manipulation', 'Learning DOM selection, modification, event handling, and dynamic page updates.', 8, 'Active', GETDATE()),
+(8, 'JavaScript Events and Validation', 'Understanding event handling, form validation, and interactive web applications.', 9, 'Active', GETDATE()),
+(8, 'Introduction to Frontend Frameworks', 'Understanding frontend frameworks, components, and reusable user interface development.', 10, 'Active', GETDATE()),
+(8, 'Backend Web Development', 'Learning server-side programming, request handling, and backend application architecture.', 11, 'Active', GETDATE()),
+(8, 'HTTP and Web Communication', 'Understanding HTTP methods, status codes, headers, requests, and responses.', 12, 'Active', GETDATE()),
+(8, 'Database Integration', 'Learning database connectivity, CRUD operations, and data management in web applications.', 13, 'Active', GETDATE()),
+(8, 'RESTful API Development', 'Understanding REST architecture, API endpoints, JSON, and HTTP methods.', 14, 'Active', GETDATE()),
+(8, 'Authentication and Authorization', 'Learning login systems, sessions, cookies, JWT, and access control.', 15, 'Active', GETDATE()),
+(8, 'Web Security Fundamentals', 'Understanding SQL injection, XSS, CSRF, HTTPS, and secure web development.', 16, 'Active', GETDATE()),
+(8, 'Web Application Testing', 'Learning functional testing, usability testing, compatibility testing, and debugging.', 17, 'Active', GETDATE()),
+(8, 'Version Control with Git and GitHub', 'Understanding repositories, commits, branches, merging, and collaboration.', 18, 'Active', GETDATE()),
+(8, 'Web Hosting and Deployment', 'Learning domain configuration, hosting, deployment, and web server management.', 19, 'Active', GETDATE()),
+(8, 'Web Engineering Practical Project', 'Developing a complete responsive web application using frontend and backend technologies.', 20, 'Active', GETDATE());
+
+--English — Course ID 9
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(9, 'Introduction to English Language', 'Understanding the importance, structure, and basic elements of the English language.', 1, 'Active', GETDATE()),
+(9, 'Parts of Speech', 'Study of nouns, pronouns, verbs, adjectives, adverbs, prepositions, conjunctions, and interjections.', 2, 'Active', GETDATE()),
+(9, 'Sentence Structure', 'Learning sentence formation, subject, predicate, phrases, and clauses.', 3, 'Active', GETDATE()),
+(9, 'Types of Sentences', 'Understanding declarative, interrogative, imperative, and exclamatory sentences.', 4, 'Active', GETDATE()),
+(9, 'Tenses and Their Usage', 'Learning present, past, and future tenses and their different forms.', 5, 'Active', GETDATE()),
+(9, 'Active and Passive Voice', 'Understanding transformation of sentences between active and passive voice.', 6, 'Active', GETDATE()),
+(9, 'Direct and Indirect Speech', 'Learning reported speech and conversion of direct speech into indirect speech.', 7, 'Active', GETDATE()),
+(9, 'Articles and Determiners', 'Study of definite articles, indefinite articles, and determiners.', 8, 'Active', GETDATE()),
+(9, 'Prepositions and Conjunctions', 'Understanding correct usage of prepositions and conjunctions in sentences.', 9, 'Active', GETDATE()),
+(9, 'Vocabulary Building', 'Learning synonyms, antonyms, idioms, phrases, and commonly used English words.', 10, 'Active', GETDATE()),
+(9, 'Reading Comprehension', 'Developing reading skills, identifying main ideas, and understanding written passages.', 11, 'Active', GETDATE()),
+(9, 'Paragraph Writing', 'Learning paragraph organization, topic sentences, supporting details, and conclusions.', 12, 'Active', GETDATE()),
+(9, 'Essay Writing', 'Understanding essay structure, introduction, body paragraphs, and conclusion.', 13, 'Active', GETDATE()),
+(9, 'Letter and Application Writing', 'Learning formal and informal letters, applications, and professional correspondence.', 14, 'Active', GETDATE()),
+(9, 'Email and Report Writing', 'Understanding professional email formats and formal report writing.', 15, 'Active', GETDATE()),
+(9, 'Communication Skills', 'Developing verbal, non-verbal, interpersonal, and professional communication skills.', 16, 'Active', GETDATE()),
+(9, 'Listening Skills', 'Improving listening comprehension, understanding conversations, and identifying key information.', 17, 'Active', GETDATE()),
+(9, 'Speaking and Presentation Skills', 'Learning public speaking, presentation techniques, fluency, and pronunciation.', 18, 'Active', GETDATE()),
+(9, 'English Grammar and Punctuation', 'Understanding grammar rules, sentence correction, and punctuation marks.', 19, 'Active', GETDATE()),
+(9, 'Professional English Communication', 'Developing interview skills, workplace communication, and professional English writing.', 20, 'Active', GETDATE());
+
+--Computer Architecture — Course ID 10
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(10, 'Introduction to Computer Architecture', 'Understanding computer architecture, organization, and basic computer system components.', 1, 'Active', GETDATE()),
+(10, 'Computer System Components', 'Study of CPU, memory, input devices, output devices, and system interconnections.', 2, 'Active', GETDATE()),
+(10, 'Instruction Set Architecture', 'Understanding instruction sets, instruction formats, and processor operations.', 3, 'Active', GETDATE()),
+(10, 'CPU Organization and Design', 'Learning CPU components, control unit, registers, and arithmetic logic unit.', 4, 'Active', GETDATE()),
+(10, 'Data Representation', 'Understanding binary numbers, signed numbers, floating-point representation, and character encoding.', 5, 'Active', GETDATE()),
+(10, 'Computer Arithmetic', 'Study of arithmetic operations, binary addition, subtraction, multiplication, and division.', 6, 'Active', GETDATE()),
+(10, 'Memory Hierarchy', 'Understanding registers, cache, main memory, and secondary storage.', 7, 'Active', GETDATE()),
+(10, 'Cache Memory Organization', 'Learning cache mapping, cache replacement policies, and cache performance.', 8, 'Active', GETDATE()),
+(10, 'Main Memory Organization', 'Understanding RAM, ROM, memory addressing, and memory modules.', 9, 'Active', GETDATE()),
+(10, 'Virtual Memory', 'Study of paging, segmentation, address translation, and virtual memory management.', 10, 'Active', GETDATE()),
+(10, 'Control Unit Design', 'Understanding hardwired control and microprogrammed control units.', 11, 'Active', GETDATE()),
+(10, 'Pipelining', 'Learning instruction pipelining, pipeline stages, hazards, and performance improvement.', 12, 'Active', GETDATE()),
+(10, 'Input and Output Organization', 'Understanding I/O devices, interfaces, and communication mechanisms.', 13, 'Active', GETDATE()),
+(10, 'Interrupts and DMA', 'Study of interrupts, direct memory access, and data transfer mechanisms.', 14, 'Active', GETDATE()),
+(10, 'Bus Architecture', 'Understanding data buses, address buses, control buses, and bus arbitration.', 15, 'Active', GETDATE()),
+(10, 'RISC and CISC Architectures', 'Comparing reduced instruction set and complex instruction set architectures.', 16, 'Active', GETDATE()),
+(10, 'Multiprocessor Systems', 'Understanding multiple processors, parallel processing, and system coordination.', 17, 'Active', GETDATE()),
+(10, 'Parallel Computer Architecture', 'Study of parallel computing, multicore processors, and parallel execution.', 18, 'Active', GETDATE()),
+(10, 'Performance Evaluation', 'Learning CPU performance metrics, execution time, throughput, and speedup.', 19, 'Active', GETDATE()),
+(10, 'Modern Computer Architecture', 'Exploring modern processor architectures, multicore systems, and hardware advancements.', 20, 'Active', GETDATE());
+
+--Artificial Intelligence — Course ID 11
+INSERT INTO Course_Topic
+(course_id, topic_name, description, topic_order, status, created_date)
+VALUES
+(11, 'Introduction to Artificial Intelligence', 'Understanding AI concepts, history, applications, and intelligent systems.', 1, 'Active', GETDATE()),
+(11, 'Intelligent Agents', 'Learning agent architecture, rational agents, environments, and agent types.', 2, 'Active', GETDATE()),
+(11, 'Problem Solving and Search Algorithms', 'Understanding problem formulation and search-based problem-solving techniques.', 3, 'Active', GETDATE()),
+(11, 'Uninformed Search Algorithms', 'Study of breadth-first search, depth-first search, uniform-cost search, and depth-limited search.', 4, 'Active', GETDATE()),
+(11, 'Informed Search Algorithms', 'Learning heuristic search, greedy best-first search, and A-star algorithm.', 5, 'Active', GETDATE()),
+(11, 'Game Playing and Adversarial Search', 'Understanding minimax algorithm, game trees, and alpha-beta pruning.', 6, 'Active', GETDATE()),
+(11, 'Knowledge Representation', 'Learning propositional logic, predicate logic, semantic networks, and knowledge bases.', 7, 'Active', GETDATE()),
+(11, 'Reasoning and Inference', 'Understanding logical reasoning, inference rules, and knowledge-based reasoning.', 8, 'Active', GETDATE()),
+(11, 'Expert Systems', 'Study of expert system architecture, knowledge bases, inference engines, and applications.', 9, 'Active', GETDATE()),
+(11, 'Introduction to Machine Learning', 'Understanding supervised, unsupervised, and reinforcement learning.', 10, 'Active', GETDATE()),
+(11, 'Supervised Learning Algorithms', 'Learning linear regression, logistic regression, decision trees, and classification techniques.', 11, 'Active', GETDATE()),
+(11, 'Unsupervised Learning Algorithms', 'Understanding clustering, K-means, hierarchical clustering, and dimensionality reduction.', 12, 'Active', GETDATE()),
+(11, 'Neural Networks', 'Learning artificial neurons, network structures, activation functions, and training.', 13, 'Active', GETDATE()),
+(11, 'Deep Learning', 'Understanding deep neural networks, convolutional neural networks, and recurrent neural networks.', 14, 'Active', GETDATE()),
+(11, 'Natural Language Processing', 'Study of text processing, tokenization, language models, and text classification.', 15, 'Active', GETDATE()),
+(11, 'Computer Vision', 'Understanding image processing, object detection, image classification, and recognition.', 16, 'Active', GETDATE()),
+(11, 'Fuzzy Logic', 'Learning fuzzy sets, membership functions, fuzzy rules, and fuzzy inference systems.', 17, 'Active', GETDATE()),
+(11, 'Genetic Algorithms', 'Understanding evolutionary computation, selection, crossover, mutation, and optimization.', 18, 'Active', GETDATE()),
+(11, 'Reinforcement Learning', 'Study of agents, rewards, policies, value functions, and learning through interaction.', 19, 'Active', GETDATE()),
+(11, 'AI Applications and Practical Projects', 'Applying artificial intelligence techniques to develop intelligent real-world applications.', 20, 'Active', GETDATE());
