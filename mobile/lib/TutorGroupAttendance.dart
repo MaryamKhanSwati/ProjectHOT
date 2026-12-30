@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:house_of_tutor/TutorEndGroup.dart';
 import 'package:house_of_tutor/AttendanceReport.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
+import 'package:house_of_tutor/GroupClassList.dart';
 import 'package:house_of_tutor/TutorMarkAttendance.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 
@@ -67,11 +68,12 @@ class TutorGroupAttendanceDetail extends StatefulWidget {
 typedef _GroupData = ({
   List<GroupClassRecord> classes,
   List<GroupStudentAttendance> students,
+  List<ScheduledGroupClass> upcoming,
 });
 
 class _TutorGroupAttendanceDetailState
     extends State<TutorGroupAttendanceDetail> {
-  static const _tabs = ['Classes', 'Students'];
+  static const _tabs = ['Classes', 'Upcoming', 'Students'];
 
   final _page = GlobalKey<AttendancePageState<_GroupData>>();
   String _tab = _tabs.first;
@@ -81,8 +83,13 @@ class _TutorGroupAttendanceDetailState
   Future<_GroupData> _load() async {
     final classes = AttendanceService.groupClassHistory(_groupId);
     final students = AttendanceService.groupStudents(_groupId);
-    await Future.wait([classes, students]);
-    return (classes: await classes, students: await students);
+    final form = AttendanceService.classForm(_groupId);
+    await Future.wait([classes, students, form]);
+    return (
+      classes: await classes,
+      students: await students,
+      upcoming: (await form).upcomingClasses,
+    );
   }
 
   Future<void> _open(Widget page) async {
@@ -112,7 +119,22 @@ class _TutorGroupAttendanceDetailState
           value: _tab,
           onChanged: (tab) => setState(() => _tab = tab),
         ),
-        if (_tab == 'Classes') ...[
+        if (_tab == 'Upcoming') ...[
+          if (data.upcoming.isEmpty)
+            const AttendanceEmpty('No upcoming classes.'),
+          for (final item in data.upcoming)
+            AttendanceCard(children: [
+              AttendanceTitle(niceDate(item.classDate)),
+              AttendanceNote(niceTimeRange(item.startTime, item.endTime)),
+              if (item.roomName != null)
+                AttendanceNote('LT Room: ${item.roomName}'),
+              MoveGroupClass(
+                side: 'Tutor',
+                item: item,
+                onSent: () => _page.currentState?.reload(),
+              ),
+            ]),
+        ] else if (_tab == 'Classes') ...[
           if (data.classes.isEmpty)
             const AttendanceEmpty('No classes recorded yet.'),
           ...data.classes.map(_classCard),

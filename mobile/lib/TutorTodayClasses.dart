@@ -852,6 +852,20 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
                   ],
                 ),
 
+                if ('${data['lt_room_name'] ?? ''}'.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Icon(Icons.meeting_room_outlined,
+                        size: 16, color: Color(0xFF8A969C)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('LT Room: ${data['lt_room_name']}',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ],
+
                 const SizedBox(height: 20),
 
                 const Text(

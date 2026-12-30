@@ -1432,33 +1432,37 @@ class _TutorHomeState extends State<TutorHome> {
         },
       ),
 
-      // Logo and app name
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset(
-            "assets/images/logo.png",
-            height: 35,
-            errorBuilder: (context, error, stackTrace) {
-              return const Icon(
-                Icons.school_rounded,
-                color: primaryColor,
-                size: 32,
-              );
-            },
-          ),
-
-          const SizedBox(width: 8),
-
-          const Text(
-            "House of Tutor",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: primaryColor,
+      // Logo and app name, scaled down when the header icons leave
+      // too little room.
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              "assets/images/logo.png",
+              height: 35,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.school_rounded,
+                  color: primaryColor,
+                  size: 32,
+                );
+              },
             ),
-          ),
-        ],
+
+            const SizedBox(width: 8),
+
+            const Text(
+              "House of Tutor",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: primaryColor,
+              ),
+            ),
+          ],
+        ),
       ),
 
       // Notification icon with pending count

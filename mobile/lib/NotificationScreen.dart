@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/Announcements.dart';
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/IndividualMakeups.dart';
@@ -26,6 +27,39 @@ import 'package:house_of_tutor/services/in_app_notification_service.dart';
 import 'package:house_of_tutor/EarlyWarnings.dart';
 import 'package:house_of_tutor/StudyPlan.dart';
 
+/// Category chip and icon of each notification type.
+const Map<String, (String, IconData)> _typeInfo = {
+  'announcement': ('Announcement', Icons.campaign),
+  'tutorleave': ('Schedule', Icons.beach_access),
+  'tutormonitoring': ('Account', Icons.admin_panel_settings),
+  'studyreminder': ('Study plan', Icons.event_available),
+  'studyrecommendation': ('Study advice', Icons.school),
+  'tutorrecommendation': ('Recommendation', Icons.thumb_up),
+  'newtutorrequest': ('Tutor request', Icons.school),
+  'requestaccepted': ('Request', Icons.check_circle_outline),
+  'requestrejected': ('Request', Icons.highlight_off),
+  'upcomingclassreminder': ('Class reminder', Icons.event),
+  'classrescheduled': ('Schedule update', Icons.update),
+  'paymentrecorded': ('Payment', Icons.payments),
+  'paymentconfirmed': ('Payment', Icons.verified),
+  'paymentrejected': ('Payment', Icons.highlight_off),
+  'makeupscheduled': ('Make-up class', Icons.event_repeat),
+  'makeupcancelled': ('Make-up class', Icons.event_busy),
+  'assessmentcreated': ('Assessment', Icons.quiz),
+  'assignmentpublished': ('Assignment', Icons.assignment),
+  'assignmentdeadline': ('Assignment deadline', Icons.alarm),
+  'assignmentsubmitted': ('Submission', Icons.upload_file),
+  'assignmentreviewed': ('Submission', Icons.rate_review),
+  'resultpublished': ('Result', Icons.grade),
+  'assessmentfailed': ('Result', Icons.error_outline),
+  'markscorrected': ('Result', Icons.edit),
+  'performancebelowthreshold': ('Performance', Icons.trending_down),
+  'monthlyreportavailable': ('Monthly report', Icons.insights),
+  'attendancesubmitted': ('Attendance', Icons.fact_check),
+  'attendanceaccepted': ('Attendance', Icons.task_alt),
+  'attendancerejected': ('Attendance', Icons.report_problem),
+};
+
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
 
@@ -36,6 +70,19 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen>
     with WidgetsBindingObserver {
   static const Color _primary = Color(0xFF1E8E7E);
+  static const Color _tealDark = Color(0xFF0F665B);
+  static const Color _tealSoft = Color(0xFFE3F4F1);
+  static const Color _tealBorder = Color(0xFFB4DFD7);
+  static const Color _background = Color(0xFFF3F7F6);
+  static const Color _surfaceAlt = Color(0xFFF8FBFA);
+  static const Color _line = Color(0xFFE2ECE9);
+  static const Color _text = Color(0xFF17312E);
+  static const Color _secondary = Color(0xFF546864);
+  static const Color _muted = Color(0xFF7B8D89);
+  static const TextStyle _stateStyle =
+      TextStyle(color: _muted, fontSize: 13, height: 1.45);
+
+  String _filter = 'All';
 
   List<InAppNotification> _items = [];
   bool _loading = true;
@@ -157,6 +204,9 @@ class _NotificationScreenState extends State<NotificationScreen>
     final route = (item.actionRoute ?? '').toLowerCase();
     final type = item.notificationType.toLowerCase();
 
+    if ((route == 'announcements' || type == 'announcement') && role != 'admin') {
+      return AnnouncementsScreen(isParent: role == 'parent');
+    }
     if (route == 'tutorstudentrequest' && role == 'tutor') {
       return const TutorStudentRequest();
     }
@@ -293,95 +343,10 @@ class _NotificationScreenState extends State<NotificationScreen>
       );
   }
 
-  String _category(String type) {
-    switch (type.toLowerCase()) {
-      case 'newtutorrequest':
-        return 'Tutor request';
-      case 'requestaccepted':
-      case 'requestrejected':
-        return 'Class request';
-      case 'tutorleave':
-        return 'Schedule';
-      case 'upcomingclassreminder':
-      case 'classrescheduled':
-        return 'Class update';
-      case 'paymentrecorded':
-      case 'paymentconfirmed':
-      case 'paymentrejected':
-        return 'Payment';
-      case 'makeupscheduled':
-      case 'makeupcancelled':
-        return 'Make-up class';
-      case 'assessmentcreated':
-      case 'assignmentpublished':
-      case 'assignmentdeadline':
-      case 'assignmentsubmitted':
-      case 'assignmentreviewed':
-        return 'Assessment';
-      case 'resultpublished':
-      case 'assessmentfailed':
-      case 'markscorrected':
-        return 'Result';
-      case 'performancebelowthreshold':
-      case 'monthlyreportavailable':
-        return 'Progress';
-      case 'tutormonitoring':
-        return 'Account';
-      case 'studyreminder':
-        return 'Study plan';
-      case 'studyrecommendation':
-        return 'Study advice';
-      default:
-        return 'Notification';
-    }
-  }
+  String _category(String type) => _typeInfo[type.toLowerCase()]?.$1 ?? 'Notification';
 
-  IconData _icon(String type) {
-    switch (type.toLowerCase()) {
-      case 'newtutorrequest':
-        return Icons.school_outlined;
-      case 'requestaccepted':
-      case 'paymentconfirmed':
-        return Icons.check_circle_outline_rounded;
-      case 'requestrejected':
-      case 'paymentrejected':
-        return Icons.highlight_off_rounded;
-      case 'classrescheduled':
-        return Icons.update_rounded;
-      case 'tutorleave':
-        return Icons.beach_access;
-      case 'paymentrecorded':
-        return Icons.payments_outlined;
-      case 'upcomingclassreminder':
-        return Icons.event_outlined;
-      case 'makeupscheduled':
-        return Icons.event_repeat;
-      case 'makeupcancelled':
-        return Icons.event_busy_outlined;
-      case 'assessmentcreated':
-      case 'assignmentpublished':
-      case 'assignmentsubmitted':
-      case 'assignmentreviewed':
-        return Icons.assignment_outlined;
-      case 'assignmentdeadline':
-        return Icons.schedule;
-      case 'resultpublished':
-      case 'assessmentfailed':
-      case 'markscorrected':
-        return Icons.grading_outlined;
-      case 'performancebelowthreshold':
-      case 'monthlyreportavailable':
-        return Icons.insights;
-      case 'tutormonitoring':
-        return Icons.admin_panel_settings_outlined;
-      case 'studyreminder':
-        return Icons.event_available;
-      case 'studyrecommendation':
-        return Icons.school_outlined;
-      default:
-        return Icons.notifications_none_rounded;
-    }
-  }
+  IconData _icon(String type) =>
+      _typeInfo[type.toLowerCase()]?.$2 ?? Icons.notifications;
 
   String _date(DateTime? value) {
     if (value == null) return '';
@@ -394,212 +359,401 @@ class _NotificationScreenState extends State<NotificationScreen>
 
   @override
   Widget build(BuildContext context) {
-    final hasUnread = _items.any((item) => !item.isRead);
+    final unread = _items.where((item) => !item.isRead).length;
+    final visible = _filter == 'Unread'
+        ? _items.where((item) => !item.isRead).toList()
+        : _items;
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Notifications',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            Text('Updates for your House of Tutor account',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400)),
-          ],
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF172033),
-        elevation: 0,
-        actions: [
-          TextButton(
-            onPressed: hasUnread && !_markingAll ? _markAllRead : null,
-            child: _markingAll
-                ? const SizedBox(
-                    width: 17,
-                    height: 17,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+      backgroundColor: _background,
+      body: Column(
+        children: [
+          _header(unread),
+          if (!_loading && _items.isNotEmpty) _filterBar(unread),
+          Expanded(
+            child: _loading
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(color: _primary),
+                        SizedBox(height: 8),
+                        Text('Loading notifications…', style: _stateStyle),
+                      ],
+                    ),
                   )
-                : const Text('Mark all read'),
+                : RefreshIndicator(
+                    color: _primary,
+                    onRefresh: () => _load(pullRefresh: true),
+                    child: visible.isEmpty
+                        ? _emptyView()
+                        : ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                            itemCount: visible.length,
+                            itemBuilder: (_, index) =>
+                                _centered(_notificationCard(visible[index])),
+                          ),
+                  ),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        color: _primary,
-        onRefresh: () => _load(pullRefresh: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(14),
+    );
+  }
+
+  Widget _centered(Widget child) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 740),
+          child: child,
+        ),
+      );
+
+  Widget _header(int unread) {
+    final canMark = unread > 0 && !_markingAll;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: _line)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: _centered(Row(
           children: [
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 42),
-                child: Center(child: CircularProgressIndicator(color: _primary)),
-              )
-            else if (_error != null && _items.isEmpty)
-              _stateCard(
-                icon: Icons.cloud_off_outlined,
-                title: 'Could not load notifications',
-                message: _error!,
-                action: TextButton.icon(
-                  onPressed: () => _load(),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Try again'),
+            Semantics(
+              button: true,
+              label: 'Go back',
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.maybePop(context),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _surfaceAlt,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _line),
+                  ),
+                  child: const Icon(Icons.arrow_back, size: 21, color: _text),
                 ),
-              )
-            else if (_items.isEmpty)
-              _stateCard(
-                icon: Icons.notifications_none_rounded,
-                title: 'You’re all caught up',
-                message: 'New requests, class updates and payments will appear here.',
-              )
-            else ..._items.map(_notificationCard),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Flexible(
+                        child: Text('Notifications',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                                color: _text)),
+                      ),
+                      if (unread > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text('$unread',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('Updates for your House of Tutor account',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: _muted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            InkWell(
+              onTap: canMark ? _markAllRead : null,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(_markingAll ? 'Saving…' : 'Mark all read',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: canMark
+                            ? _primary
+                            : _muted.withValues(alpha: 0.65))),
+              ),
+            ),
           ],
+        )),
+      ),
+    );
+  }
+
+  Widget _filterBar(int unread) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: _line)),
+        ),
+        child: _centered(Row(
+          children: [
+            _filterPill('All', 'All (${_items.length})'),
+            const SizedBox(width: 8),
+            _filterPill('Unread', 'Unread ($unread)'),
+          ],
+        )),
+      );
+
+  Widget _filterPill(String key, String label) {
+    final active = _filter == key;
+    return Semantics(
+      button: true,
+      selected: active,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _filter = key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? _tealSoft : _surfaceAlt,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: active ? _tealBorder : _line),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                  color: active ? _tealDark : _secondary)),
         ),
       ),
     );
   }
 
-  Widget _stateCard({
-    required IconData icon,
-    required String title,
-    required String message,
-    Widget? action,
-  }) => Container(
-        margin: const EdgeInsets.only(top: 42),
-        padding: const EdgeInsets.all(25),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+  /// Nothing to list: the error with a retry, or why the list is empty.
+  Widget _emptyView() {
+    final failed = _error != null && _items.isEmpty;
+    final unreadTab = _filter == 'Unread' && !failed;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxWidth: 460),
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _line),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: _tealSoft,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: _tealBorder),
+                    ),
+                    child: Icon(
+                        failed
+                            ? Icons.cloud_off_outlined
+                            : unreadTab
+                                ? Icons.done_all
+                                : Icons.notifications_none,
+                        size: 32,
+                        color: _primary),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                      failed
+                          ? 'Could not load notifications'
+                          : unreadTab
+                              ? 'No unread notifications'
+                              : 'You’re all caught up',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: _text,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Text(
+                      failed
+                          ? _error!
+                          : unreadTab
+                              ? 'Switch to All to review your earlier updates.'
+                              : 'New requests, class updates, and payments will appear here.',
+                      textAlign: TextAlign.center,
+                      style: _stateStyle),
+                  if (failed)
+                    TextButton.icon(
+                      onPressed: () => _load(),
+                      style: TextButton.styleFrom(foregroundColor: _primary),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try again'),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
-        child: Column(
-          children: [
-            Icon(icon, size: 46, color: const Color(0xFF94A3B8)),
-            const SizedBox(height: 13),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Color(0xFF243044),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 7),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Color(0xFF64748B), fontSize: 12, height: 1.5)),
-            if (action != null) ...[const SizedBox(height: 10), action],
-          ],
-        ),
-      );
+      ),
+    );
+  }
 
   Widget _notificationCard(InAppNotification item) {
     final unread = !item.isRead;
     final busy = _busyId == item.notificationId;
-    final date = _date(item.createdAt);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: busy ? null : () => _openItem(item),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: unread ? const Color(0xFFFCFFFE) : Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(
-                color: unread ? const Color(0xFFBFE7DE) : const Color(0xFFE9EEF4)),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x080F172A), blurRadius: 6, offset: Offset(0, 2)),
-            ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: unread ? const Color(0xFFFCFFFE) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0A0F2925), blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: unread ? _tealBorder : _line),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            child: ColoredBox(color: unread ? _primary : _line),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: unread
-                      ? const Color(0xFFE2F5F0)
-                      : const Color(0xFFF0F4F7),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(_icon(item.notificationType),
-                    size: 21, color: _primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: busy ? null : () => _openItem(item),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(17, 14, 14, 14),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Color(0xFF1F2937),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14)),
-                        ),
-                        if (unread)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(left: 7),
-                            decoration: const BoxDecoration(
-                                color: _primary, shape: BoxShape.circle),
-                          ),
-                      ],
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: unread ? _tealSoft : _surfaceAlt,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: unread ? _tealBorder : _line),
+                      ),
+                      child: Icon(_icon(item.notificationType),
+                          size: 21, color: unread ? _tealDark : _secondary),
                     ),
-                    const SizedBox(height: 4),
-                    Text(item.message,
-                        style: const TextStyle(
-                            color: Color(0xFF526071), fontSize: 12, height: 1.5)),
-                    const SizedBox(height: 9),
-                    Row(
-                      children: [
-                        Text(_category(item.notificationType),
-                            style: const TextStyle(
-                                color: _primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10)),
-                        const Spacer(),
-                        if (date.isNotEmpty)
-                          Flexible(
-                            child: Text(date,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.right,
-                                style: const TextStyle(
-                                    color: Color(0xFF8792A1), fontSize: 10)),
-                          ),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(child: _cardText(item, unread)),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 24,
+                      child: Center(
+                        child: busy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: _primary),
+                              )
+                            : const Icon(Icons.chevron_right,
+                                size: 20, color: _muted),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              busy
-                  ? const Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                    )
-                  : const Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: Icon(Icons.chevron_right_rounded,
-                          size: 20, color: Color(0xFF94A3B8)),
-                    ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _cardText(InAppNotification item, bool unread) {
+    final date = _date(item.createdAt);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: _text,
+                      height: 1.35,
+                      fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
+                      fontSize: 14.5)),
+            ),
+            if (unread)
+              Container(
+                width: 8,
+                height: 8,
+                margin: const EdgeInsets.only(left: 6, top: 6),
+                decoration: const BoxDecoration(
+                    color: _primary, shape: BoxShape.circle),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(item.message,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: _secondary, fontSize: 12.5, height: 1.45)),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: unread ? _tealSoft : _surfaceAlt,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: unread ? _tealBorder : _line),
+              ),
+              child: Text(_category(item.notificationType),
+                  style: TextStyle(
+                      color: unread ? _tealDark : _secondary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(date,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: _muted, fontSize: 10.5)),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

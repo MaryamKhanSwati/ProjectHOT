@@ -24,6 +24,7 @@ class TutorClassModel {
   final String requestType;
   final String status;
   final String? requestDate;
+  final String ltRoomName;
 
   TutorClassModel({
     required this.requestId,
@@ -38,6 +39,7 @@ class TutorClassModel {
     required this.requestType,
     required this.status,
     required this.requestDate,
+    this.ltRoomName = '',
   });
 
   factory TutorClassModel.fromJson(Map<String, dynamic> json) {
@@ -87,6 +89,7 @@ class TutorClassModel {
 
       requestDate:
           json['request_date']?.toString() ?? json['requestDate']?.toString(),
+      ltRoomName: json['lt_room_name']?.toString() ?? '',
     );
   }
 }
@@ -1436,6 +1439,22 @@ class _TutorAllClassesState extends State<TutorAllClasses> {
                     ),
                   ],
                 ),
+
+                if (item.ltRoomName.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Icon(Icons.meeting_room_outlined,
+                        color: secondaryText, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('LT Room: ${item.ltRoomName}',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: textColor,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                  ]),
+                ],
 
                 const SizedBox(height: 15),
 

@@ -104,6 +104,8 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
           'Original: ${_slot(r['originalDate'], r['originalTime'])}'),
       ScheduleSub(
           'Proposed: ${_slot(r['proposedDate'], r['proposedTime'])}'),
+      if ('${r['roomName'] ?? ''}'.isNotEmpty)
+        ScheduleSub('LT Room: ${r['roomName']}'),
       if (r['canRespond'] == true) ...[
         ScheduleButton(
           title: 'Accept',

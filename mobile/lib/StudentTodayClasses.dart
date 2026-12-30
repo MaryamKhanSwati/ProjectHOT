@@ -324,6 +324,12 @@ class _StudentTodayClassesState extends State<StudentTodayClasses> {
                   value: item.time,
                   iconColor: const Color(0xFF7C3AED),
                 ),
+                if (item.ltRoomName.isNotEmpty)
+                  _infoRow(
+                    icon: Icons.meeting_room_outlined,
+                    label: "LT ROOM",
+                    value: item.ltRoomName,
+                  ),
               ],
             ),
           ),
@@ -762,6 +768,7 @@ class TodayClass {
   final String requestType;
   final String status;
   final String requestDate;
+  final String ltRoomName;
 
   TodayClass({
     required this.requestId,
@@ -775,6 +782,7 @@ class TodayClass {
     required this.requestType,
     required this.status,
     required this.requestDate,
+    this.ltRoomName = '',
   });
 
   factory TodayClass.fromJson(Map<String, dynamic> json) {
@@ -790,6 +798,7 @@ class TodayClass {
       requestType: json["request_type"] ?? "",
       status: json["status"] ?? "",
       requestDate: json["request_date"]?.toString() ?? "",
+      ltRoomName: json["lt_room_name"]?.toString() ?? "",
     );
   }
 }

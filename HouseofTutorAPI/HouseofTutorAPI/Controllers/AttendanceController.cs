@@ -64,9 +64,13 @@ namespace HouseofTutorAPI.Controllers
                 .Select(a => new { a.GroupClass.ClassDate, a.GroupClass.StartTime, a.AttendanceStatus })
                 .ToListAsync();
 
-            return Ok((await db.ScheduledClasses(group)).Select(s => new
+            var classes = await db.ScheduledClasses(group);
+            var places = await db.ClassPlaces(classes.Select(s => s.RequestId));
+            return Ok(classes.Select(s => new
             {
                 s.RequestId,
+                s.Status,
+                roomName = places.GetValueOrDefault(s.RequestId)?.RoomName,
                 s.ClassDate,
                 s.StartTime,
                 s.EndTime,
@@ -155,6 +159,7 @@ namespace HouseofTutorAPI.Controllers
             // Classes the tutor can pick from: scheduled up to today, with the ones already marked flagged.
             var today = PakistanTime.Today();
             var schedule = await db.ScheduledClasses(group);
+            var places = await db.ClassPlaces(schedule.Select(s => s.RequestId));
             var taken = await db.GroupClasses
                 .Where(c => c.StudyGroupId == groupId && c.Status == "Completed")
                 .Select(c => new { c.ClassDate, c.StartTime }).ToListAsync();
@@ -172,6 +177,14 @@ namespace HouseofTutorAPI.Controllers
                     s.EndTime,
                     marked = taken.Any(t => t.ClassDate == s.ClassDate && t.StartTime == s.StartTime)
                 }),
+                // Classes still to be held, which can be rescheduled or prescheduled.
+                upcomingClasses = schedule.Where(s => s.ClassDate >= today && s.Status == "Accepted"
+                        && !taken.Any(t => t.ClassDate == s.ClassDate && t.StartTime == s.StartTime))
+                    .Select(s => new
+                    {
+                        s.RequestId, s.ClassDate, s.StartTime, s.EndTime,
+                        roomName = places.GetValueOrDefault(s.RequestId)?.RoomName
+                    }),
                 nextClassDate = schedule.FirstOrDefault(s => s.ClassDate > today)?.ClassDate,
                 students = memberIds
                     .Select(id => new { studentId = id, studentName = names.GetValueOrDefault(id, "Student") })
@@ -569,65 +582,6 @@ namespace HouseofTutorAPI.Controllers
         {
             var id = await OwnStudentId();
             return id == null ? NotFound(new { message = "Student not found." }) : Ok(await db.Summary(id.Value));
-        }
-
-        /// <summary>
-        /// One row per course over one-to-one, group and make-up classes. Statuses are
-        /// counted as in AttendanceReports.Summary, so an Excused class is a missed one.
-        /// </summary>
-        private async Task<List<object>> CoursesOf(int studentId)
-        {
-            var records = new List<AttendanceRecord>();
-            records.AddRange(await LoadGroupRecords(null, studentId, null, null, null));
-            records.AddRange(await LoadIndividualRecords(null, studentId, null, null, null));
-            records.AddRange(await LoadMakeupRecords(null, studentId, null, null, null));
-
-            var courseIds = records.Select(r => r.CourseId).Distinct().ToList();
-            var topics = await db.CourseTopics.AsNoTracking()
-                .Where(t => courseIds.Contains(t.CourseId) && t.Status == "Active")
-                .Select(t => new { t.CourseId, t.TopicId }).ToListAsync();
-
-            return records.GroupBy(r => r.CourseId)
-                .OrderBy(g => g.First().CourseTitle)
-                .Select(g =>
-                {
-                    int total = g.Count();
-                    int attended = g.Count(r => AttendanceRules.Attended(r.AttendanceStatus));
-                    double percentage = AttendanceReports.Percent(attended, total);
-                    var covered = g.Where(r => AttendanceRules.Attended(r.AttendanceStatus))
-                        .SelectMany(r => r.Topics).Select(t => t.TopicId).ToHashSet();
-                    var courseTopics = topics.Where(t => t.CourseId == g.Key).ToList();
-                    return (object)new
-                    {
-                        courseId = g.Key,
-                        courseTitle = g.First().CourseTitle,
-                        totalClasses = total,
-                        attendedClasses = attended,
-                        missedClasses = total - attended,
-                        attendancePercentage = percentage,
-                        excusedClasses = 0,
-                        lowAttendance = percentage < 75,
-                        topicsDone = courseTopics.Count(t => covered.Contains(t.TopicId)),
-                        topicsTotal = courseTopics.Count
-                    };
-                }).ToList();
-        }
-
-        [Authorize(Roles = "Student")]
-        [HttpGet("student/courses")]
-        public async Task<IActionResult> StudentCourses()
-        {
-            var id = await OwnStudentId();
-            return id == null ? NotFound(new { message = "Student not found." }) : Ok(await CoursesOf(id.Value));
-        }
-
-        [Authorize(Roles = "Parent")]
-        [HttpGet("parent/children/{studentId:int}/courses")]
-        public async Task<IActionResult> ChildCourses(int studentId)
-        {
-            if (!await IsMyChild(studentId))
-                return StatusCode(403, new { message = "This student does not belong to you." });
-            return Ok(await CoursesOf(studentId));
         }
 
         [Authorize(Roles = "Student")]

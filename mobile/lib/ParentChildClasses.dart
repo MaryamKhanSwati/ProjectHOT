@@ -705,6 +705,12 @@ class _ParentChildClassesState extends State<ParentChildClasses> {
                   const SizedBox(height: 9),
                   _scheduleInfoRow('Date', classDate),
                 ],
+
+                if (_getItemValue(item, ['ltRoomName']).isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  _scheduleInfoRow(
+                      'LT Room', _getItemValue(item, ['ltRoomName'])),
+                ],
               ],
             ),
           ),

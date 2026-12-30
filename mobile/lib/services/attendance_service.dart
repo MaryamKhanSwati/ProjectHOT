@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 import 'package:house_of_tutor/services/api_client.dart';
@@ -27,10 +29,14 @@ const List<String> attendanceStatuses = [
 
 /// Carries the message sent by the server, ready to show to the user.
 class AttendanceException implements Exception {
-  const AttendanceException(this.message, {this.statusCode});
+  const AttendanceException(this.message,
+      {this.statusCode, this.suggestions = const []});
 
   final String message;
   final int? statusCode;
+
+  /// Times with a free LT room, when the chosen one has none.
+  final List<Map<String, dynamic>> suggestions;
 
   @override
   String toString() => message;
@@ -278,6 +284,8 @@ class ScheduledGroupClass {
     required this.endTime,
     this.marked = false,
     this.attendanceStatus,
+    this.status,
+    this.roomName,
   });
 
   final int requestId;
@@ -291,6 +299,12 @@ class ScheduledGroupClass {
   /// Student's class list: the student's own status, null until marked.
   final String? attendanceStatus;
 
+  /// Request status; only an accepted class can be moved.
+  final String? status;
+
+  /// LT room the class is held in.
+  final String? roomName;
+
   factory ScheduledGroupClass.fromJson(Map<dynamic, dynamic> json) =>
       ScheduledGroupClass(
         requestId: _int(json['requestId']),
@@ -299,6 +313,8 @@ class ScheduledGroupClass {
         endTime: _str(json['endTime']),
         marked: json['marked'] == true,
         attendanceStatus: _strOrNull(json['attendanceStatus']),
+        status: _strOrNull(json['status']),
+        roomName: _strOrNull(json['roomName']),
       );
 
   String get label =>
@@ -311,17 +327,23 @@ class ClassFormData {
     required this.scheduledClasses,
     required this.students,
     required this.topics,
+    this.upcomingClasses = const [],
     this.nextClassDate,
   });
 
   final List<ScheduledGroupClass> scheduledClasses;
   final String? nextClassDate;
+
+  /// Classes still to be held, which can be rescheduled or prescheduled.
+  final List<ScheduledGroupClass> upcomingClasses;
   final List<StudentMark> students;
   final List<TopicItem> topics;
 
   factory ClassFormData.fromJson(Map<dynamic, dynamic> json) => ClassFormData(
         scheduledClasses:
             _list(json['scheduledClasses'], ScheduledGroupClass.fromJson),
+        upcomingClasses:
+            _list(json['upcomingClasses'], ScheduledGroupClass.fromJson),
         nextClassDate: _strOrNull(json['nextClassDate']),
         students: _list(json['students'], StudentMark.fromJson),
         topics: _list(json['topics'], TopicItem.fromJson),
@@ -741,7 +763,22 @@ class AttendanceService {
     throw AttendanceException(
       ApiClient.messageFromBody(response.body) ?? 'Request failed ($status).',
       statusCode: status,
+      suggestions: _suggestions(response.body),
     );
+  }
+
+  static List<Map<String, dynamic>> _suggestions(String body) {
+    try {
+      final data = jsonDecode(body);
+      final list = data is Map ? data['suggestions'] : null;
+      return [
+        if (list is List)
+          for (final item in list)
+            if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    } on FormatException {
+      return const [];
+    }
   }
 
   static Future<List<T>> _readList<T>(

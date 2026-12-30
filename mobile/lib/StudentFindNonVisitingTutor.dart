@@ -987,6 +987,13 @@ class _StudentFindTutorNonVisitingState
                           ltLines.join('\n'),
                         ),
 
+                        const SizedBox(height: 8),
+
+                        _dialogConfirmRow(Icons.home,
+                            "Student will visit the tutor's location"),
+                        _dialogConfirmRow(Icons.meeting_room,
+                            'LT room availability confirmed'),
+
                         const SizedBox(height: 15),
                       ],
 
@@ -1336,6 +1343,17 @@ class _StudentFindTutorNonVisitingState
   // ============================================================
   // DIALOG UI HELPERS
   // ============================================================
+
+  Widget _dialogConfirmRow(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: primaryColor),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5))),
+          ],
+        ),
+      );
 
   Widget _dialogSectionTitle(String title) {
     return Padding(
@@ -1946,16 +1964,28 @@ class _StudentFindTutorNonVisitingState
           ),
           SizedBox(width: 10),
           Expanded(
-            child: Text(
-              'Non-Visiting tutors teach in an LT room. Only slots that match '
-              'your schedule and have free LT capacity are shown. '
-              'Select one or more tutors, then choose a common day and time. '
-              'Tutors are contacted one by one in the order you select them.',
-              style: TextStyle(
-                color: darkPrimaryColor,
-                fontSize: 12,
-                height: 1.45,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Non-Visiting Learning',
+                  style: TextStyle(
+                    color: darkPrimaryColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  "You will attend your class at the tutor's location in an "
+                  'available LT room.',
+                  style: TextStyle(
+                    color: darkPrimaryColor,
+                    fontSize: 12,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -2121,10 +2151,13 @@ class _StudentFindTutorNonVisitingState
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Try another search or refresh the tutor list.',
+            Text(
+              tutorsList.isEmpty
+                  ? 'No approved Non-Visiting tutors have an available common '
+                      'slot and LT room for this course.'
+                  : 'Try another search or refresh the tutor list.',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.grey,
                 fontSize: 13,
               ),
@@ -2523,16 +2556,7 @@ class _StudentFindTutorNonVisitingState
           if (slots.isEmpty)
             _buildNoData('No available slots.')
           else
-            ...slots.map((slot) {
-              if (slot is! Map) {
-                return const SizedBox.shrink();
-              }
-
-              return _buildSlotCard(
-                tutorId: tutorId,
-                slot: slot,
-              );
-            }),
+            _buildSlotChips(tutorId, slots),
         ],
       ),
     );
@@ -2607,183 +2631,143 @@ class _StudentFindTutorNonVisitingState
   }
 
   // ============================================================
-  // SLOT CARD
+  // SLOT CHIPS, EACH WITH ITS LT ROOM
   // ============================================================
 
-  Widget _buildSlotCard({
-    required int? tutorId,
-    required dynamic slot,
-  }) {
+  Widget _buildSlotChips(int? tutorId, List<dynamic> slots) {
+    final List<Map> rows = slots.whereType<Map>().toList();
+    final int selected = _isTutorSelected(tutorId) ? selectedSlots.length : 0;
+
+    Widget group(String title, List<Map> group) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF334155),
+              ),
+            ),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                const SizedBox(width: double.infinity),
+                for (final slot in group) _buildSlotChip(tutorId, slot),
+              ],
+            ),
+          ],
+        );
+
+    final List<Map> mine =
+        rows.where((s) => s['in_my_schedule'] != false).toList();
+    final List<Map> other =
+        rows.where((s) => s['in_my_schedule'] == false).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (mine.isNotEmpty) group('Matches your schedule', mine),
+        if (other.isNotEmpty) group("Tutor's other free slots", other),
+        TutorLeaveInfo(tutorId: tutorId),
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 2),
+          child: Text(
+            'Selected slots: $selected'
+            '${requiredSlotsPerWeek > 0 ? ' / $requiredSlotsPerWeek' : ''}'
+            ' per week',
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSlotChip(int? tutorId, Map slot) {
     final String day = _value(slot['day']);
     final String time = _value(slot['time']);
 
-    final bool isSelected = selectedSlots.any(
-      (selected) =>
-          _sameSlot(selected['day']!, selected['time']!, day, time),
-    );
+    final bool isSelected = _isTutorSelected(tutorId) &&
+        selectedSlots.any(
+          (s) => _sameSlot(s['day']!, s['time']!, day, time),
+        );
 
-    final String roomName = _value(slot['lt_room_name'], 'LT Room');
+    // With tutors already chosen, only a slot they all share can be picked.
+    final bool isOff =
+        selectedTutorIds.isNotEmpty && !_isSlotAvailableForAll(day, time);
 
-    final int capacity = _toInt(slot['lt_room_capacity']);
+    final String detail = '${_value(slot['lt_room_name'], 'LT Room')} · '
+        'booked ${_toInt(slot['lt_booked_count'])}/'
+        '${_toInt(slot['lt_room_capacity'])} · '
+        '${_toInt(slot['lt_remaining_capacity'])} free';
 
-    final int booked = _toInt(slot['lt_booked_count']);
+    final Color text = isSelected
+        ? Colors.white
+        : isOff
+            ? const Color(0xFF94A3B8)
+            : const Color(0xFF14532D);
 
-    final int remaining = _toInt(slot['lt_remaining_capacity']);
-
-    final bool canSelect =
-        selectedTutorIds.isNotEmpty && _isSlotAvailableForAll(day, time);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xffE4F4EF) : Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: isSelected ? primaryColor : Colors.grey.shade200,
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.calendar_today_outlined,
-                size: 15,
-                color: primaryColor,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  formatDay(day),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.access_time,
-                size: 15,
-                color: primaryColor,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  formatTime(time),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              SizedBox(
-                height: 34,
-                child: ElevatedButton(
-                  onPressed: !canSelect || isSubmitting
-                      ? null
-                      : () {
-                          _selectSlot(
-                            day: day,
-                            time: time,
-                          );
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        isSelected ? darkPrimaryColor : primaryColor,
-                    disabledBackgroundColor: Colors.grey.shade300,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: Text(
-                    isSelected ? 'Selected' : 'Select',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                ),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      enabled: !isOff,
+      child: Material(
+        color: isSelected
+            ? const Color(0xFF15803D)
+            : isOff
+                ? const Color(0xFFF1F5F9)
+                : const Color(0xFFF0FDF4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: isSelected
+                ? const Color(0xFF15803D)
+                : isOff
+                    ? const Color(0xFFE2E8F0)
+                    : const Color(0xFFBBF7D0),
           ),
-
-          const SizedBox(height: 9),
-
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: isSubmitting || isOff
+              ? null
+              : () {
+                  // Tapping a slot also picks its tutor when none is chosen.
+                  if (selectedTutorIds.isEmpty && tutorId != null) {
+                    _toggleTutorSelection(tutorId);
+                  }
+                  _selectSlot(day: day, time: time);
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.meeting_room_outlined,
-                  size: 16,
-                  color: Colors.blue.shade700,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    roomName,
-                    style: TextStyle(
-                      color: Colors.blue.shade800,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Text(
+                  formatSlot(day, time),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: text,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '$remaining/$capacity left',
+                  detail,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: remaining > 0 ? darkPrimaryColor : Colors.red,
+                    fontSize: 10.5,
+                    color: isSelected ? Colors.white : const Color(0xFF475569),
                   ),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 5),
-
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Booked: $booked  •  Remaining: $remaining',
-              style: const TextStyle(
-                fontSize: 10,
-                color: Colors.grey,
-              ),
-            ),
-          ),
-
-          TutorLeaveInfo(tutorId: tutorId, day: day, time: time),
-
-          if (selectedTutorIds.isNotEmpty && !canSelect)
-            const Padding(
-              padding: EdgeInsets.only(top: 5),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Not available for all selected tutors',
-                  style: TextStyle(
-                    color: Colors.red,
-                    fontSize: 10,
-                  ),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
-
-  // ============================================================
-  // UI HELPERS
-  // ============================================================
 
   Widget _buildSectionTitle(
     IconData icon,

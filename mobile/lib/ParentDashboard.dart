@@ -314,7 +314,9 @@ class _ParentDashboardState extends State<ParentDashboard> {
                 value: ComplaintUserScreen(isParent: true),
                 child: Text('Complaints'),
               ),
-              PopupMenuItem(value: AnnouncementsScreen(), child: Text('Announcements')),
+              PopupMenuItem(
+                  value: AnnouncementsScreen(isParent: true),
+                  child: Text('Announcements')),
               PopupMenuItem(value: ChangePasswordScreen(), child: Text('Change password')),
             ],
           ),
@@ -410,7 +412,8 @@ class _ParentDashboardState extends State<ParentDashboard> {
             ),
 
             const SizedBox(height: 8),
-            const AnnouncementStrip(padding: EdgeInsets.fromLTRB(16, 0, 16, 8)),
+            const AnnouncementStrip(
+                isParent: true, padding: EdgeInsets.fromLTRB(16, 0, 16, 8)),
 
             // =================================================
             // CHILDREN

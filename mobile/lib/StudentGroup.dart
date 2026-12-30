@@ -3,6 +3,7 @@ import 'package:house_of_tutor/services/academic_service.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart' show attendanceDanger, openAttendancePage;
 import 'package:house_of_tutor/GroupClassList.dart';
+import 'package:house_of_tutor/services/format_slot.dart';
 import 'package:house_of_tutor/StudentDrawer.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/TutorLeaveInfo.dart';
@@ -343,6 +344,13 @@ class GroupInvitationItem {
   final int totalMembers;
   final int maxStudents;
 
+  /// Every class of the week (1 on Normal, 2 or 4 on fast track), each with
+  /// the LT room held for the group.
+  final List<({String day, String time, String room})> weeklyClasses;
+
+  /// Room of the group when the server sends no class list.
+  final String ltRoomName;
+
   const GroupInvitationItem({
     required this.invitationId,
     required this.studyGroupId,
@@ -354,10 +362,18 @@ class GroupInvitationItem {
     required this.status,
     required this.totalMembers,
     required this.maxStudents,
+    this.weeklyClasses = const [],
+    this.ltRoomName = '',
   });
 
   factory GroupInvitationItem.fromJson(Map<String, dynamic> json) {
     final int maxRaw = _toInt(json['maxStudents']);
+    ({String day, String time, String room}) slot(Map item) => (
+          day: _str(item['classDay'], ''),
+          time: _str(item['classTime'], ''),
+          room: _str(item['ltRoomName'], ''),
+        );
+    final list = json['weeklyClasses'];
 
     return GroupInvitationItem(
       invitationId: _toInt(json['invitationId']),
@@ -370,6 +386,13 @@ class GroupInvitationItem {
       status: _str(json['invitationStatus'], 'Pending'),
       totalMembers: _toInt(json['totalMembers']),
       maxStudents: maxRaw == 0 ? 10 : maxRaw,
+      weeklyClasses: list is List
+          ? [for (final item in list) if (item is Map) slot(item)]
+          : [
+              if (json['classDay'] != null || json['classTime'] != null)
+                slot(json),
+            ],
+      ltRoomName: _str(json['ltRoomName'], ''),
     );
   }
 }
@@ -1180,6 +1203,9 @@ class _StudentGroupState extends State<StudentGroup> {
     );
   }
 
+  Widget _ltRoomLine(String room) => _detailLine(Icons.meeting_room_outlined,
+      'LT Room', room.isEmpty ? 'Not assigned yet' : room);
+
   Widget _buildInvitationCard(GroupInvitationItem inv) {
     final bool busy = respondingId == inv.invitationId;
     final bool anyBusy = respondingId != null;
@@ -1237,6 +1263,14 @@ class _StudentGroupState extends State<StudentGroup> {
           _detailLine(Icons.menu_book_outlined, 'Course', inv.courseTitle),
           _detailLine(Icons.groups_outlined, 'Members',
               '${inv.totalMembers} of ${inv.maxStudents}'),
+          for (final (i, slot) in inv.weeklyClasses.indexed) ...[
+            _detailLine(
+                Icons.schedule,
+                inv.weeklyClasses.length > 1 ? 'Class ${i + 1}' : 'Class',
+                formatSlot(slot.day, slot.time)),
+            _ltRoomLine(slot.room),
+          ],
+          if (inv.weeklyClasses.isEmpty) _ltRoomLine(inv.ltRoomName),
           _detailLine(Icons.calendar_today_outlined, 'Received',
               _formatDate(inv.invitationDate)),
           const SizedBox(height: 8),

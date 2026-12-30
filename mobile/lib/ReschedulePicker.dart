@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:house_of_tutor/ScheduleUi.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/services/attendance_service.dart'
-    show AttendanceService;
+    show AttendanceException, AttendanceService;
 
 // ====================================================================
 // RESCHEDULE AND PRESCHEDULE
@@ -138,6 +138,7 @@ class _ManualScheduleFormState extends State<ManualScheduleForm> {
   String _date = '';
   String _time = '';
   bool _busy = false;
+  List<Map<String, dynamic>> _suggestions = const [];
 
   Future<void> _send() async {
     final problem = manualProblem(widget.type, _date, _time, DateTime.now());
@@ -146,7 +147,10 @@ class _ManualScheduleFormState extends State<ManualScheduleForm> {
           _date.isEmpty || _time.isEmpty ? 'Required' : 'Date', problem);
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _suggestions = const [];
+    });
     try {
       final body = await AttendanceService.read(ApiClient.post(
           '/api/${widget.side}/create-${widget.type.toLowerCase()}', {
@@ -162,9 +166,18 @@ class _ManualScheduleFormState extends State<ManualScheduleForm> {
       if (mounted) widget.onSent();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        if (error is AttendanceException) _suggestions = error.suggestions;
+      });
       await scheduleAlert(context, 'Cannot send', error.toString());
     }
+  }
+
+  static String _suggestionLabel(Map<String, dynamic> s) {
+    final day = DateTime.tryParse('${s['date']}');
+    return '${day == null ? '' : '${weekdayName(day)}, '}'
+        '${niceDate('${s['date']}')}, ${s['time']} · ${s['roomName']}';
   }
 
   @override
@@ -192,6 +205,21 @@ class _ManualScheduleFormState extends State<ManualScheduleForm> {
                 ? 'Starts ${scheduleTime(_time)}. '
                     'Same length as the original class.'
                 : 'Choose a start time.'),
+          ]),
+        if (_suggestions.isNotEmpty)
+          ScheduleCard(children: [
+            const ScheduleTitle('Times with a free LT room'),
+            for (final s in _suggestions)
+              ScheduleButton(
+                title: _suggestionLabel(s),
+                outline: true,
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                          _date = '${s['date']}';
+                          _time = '${s['startTime']}:00';
+                        }),
+              ),
           ]),
         ScheduleButton(
           title: 'Send ${widget.type.toLowerCase()} request',

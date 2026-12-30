@@ -959,6 +959,15 @@ class _StudentAllClassesState extends State<StudentAllClasses> {
             value: time,
           ),
 
+          if (_text(cls['lt_room_name'], '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildInfoRow(
+              icon: Icons.meeting_room_outlined,
+              title: 'LT Room',
+              value: _text(cls['lt_room_name'], ''),
+            ),
+          ],
+
           const SizedBox(height: 16),
 
           // RESCHEDULE / PRESCHEDULE
