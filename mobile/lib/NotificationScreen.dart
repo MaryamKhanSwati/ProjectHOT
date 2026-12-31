@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/TutorRecord.dart';
 import 'package:house_of_tutor/AdminTutorMonitoring.dart';
 import 'package:house_of_tutor/StudentHome.dart';
 import 'package:house_of_tutor/TutorHome.dart';
@@ -14,6 +15,7 @@ import 'package:house_of_tutor/IndividualMakeups.dart';
 import 'package:house_of_tutor/Recommendations.dart';
 import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/StudentAttendanceVerify.dart';
+import 'package:house_of_tutor/ClassCancellationRequestsScreen.dart';
 import 'package:house_of_tutor/TutorGroupAttendance.dart';
 import 'package:house_of_tutor/TutorAssessmentDetail.dart';
 import 'package:house_of_tutor/StudentAssessments.dart';
@@ -38,6 +40,7 @@ import 'package:house_of_tutor/FinalQuizPerformance.dart';
 import 'package:house_of_tutor/LessonDetail.dart';
 import 'package:house_of_tutor/StudentFinalQuiz.dart';
 import 'package:house_of_tutor/TutorLessons.dart';
+import 'package:house_of_tutor/LearningGoals.dart';
 import 'package:house_of_tutor/StudyPlan.dart';
 
 /// Category chip and icon of each notification type.
@@ -74,6 +77,9 @@ const Map<String, (String, IconData)> _typeInfo = {
   'markscorrected': ('Result', Icons.edit),
   'performancebelowthreshold': ('Performance', Icons.trending_down),
   'monthlyreportavailable': ('Monthly report', Icons.insights),
+  'tutorwarning': ('Tutor record', Icons.report_problem),
+  'classarrival': ('Class', Icons.where_to_vote),
+  'feechoice': ('Fee', Icons.request_quote),
   'attendancesubmitted': ('Attendance', Icons.fact_check),
   'attendanceaccepted': ('Attendance', Icons.task_alt),
   'attendancerejected': ('Attendance', Icons.report_problem),
@@ -244,6 +250,16 @@ class _NotificationScreenState extends State<NotificationScreen>
     if (route == 'adminrestrictions' && role == 'admin') {
       return const AdminTutorMonitoring(initialView: 'Restrictions');
     }
+    // Late arrival, warnings and fee choices.
+    if (route == 'tutorrecord' && role == 'tutor') return const TutorRecord();
+    if (route == 'studentattendancehistory' && role == 'student') {
+      return const AttendanceHistory(role: AttendanceRole.student);
+    }
+    if (route == 'admintutormonitoring' && role == 'admin') {
+      return AdminTutorMonitoring(
+          initialView:
+              item.title == 'Disputed class report' ? 'Reports' : null);
+    }
     if (route == 'topicfeedback' && (role == 'student' || role == 'tutor')) {
       return const MyFeedbackScreen(initialTab: 'Topics');
     }
@@ -258,6 +274,9 @@ class _NotificationScreenState extends State<NotificationScreen>
       if (route == 'feedbackdetail') return FeedbackDetailScreen(linkedId);
       if (route == 'classfeedbackdetail') {
         return ClassFeedbackDetail(feedbackId: linkedId);
+      }
+      if (route == 'learninggoal' && role == 'student') {
+        return GoalDetail(goalId: linkedId);
       }
       if (route == 'parentclassfeedback' && role == 'parent') {
         return ClassFeedbackHistory(role: 'parent', studentId: linkedId);
@@ -376,7 +395,18 @@ class _NotificationScreenState extends State<NotificationScreen>
       return const AttendanceHistory(role: AttendanceRole.tutor);
     }
     if (route == 'studentattendanceverify' && role == 'student') {
-      return const StudentAttendanceVerify();
+      return StudentAttendanceVerify(attendanceId: item.actionId);
+    }
+    if (route == 'tutorcancellationrequests' && role == 'tutor') {
+      return const ClassCancellationRequestsScreen(isTutor: true);
+    }
+    if (route == 'studentcancellationrequests' && role == 'student') {
+      return const ClassCancellationRequestsScreen(isTutor: false);
+    }
+    // Admin decisions are sent without a route.
+    if ((type == 'attendanceaccepted' || type == 'attendancerejected') &&
+        role == 'tutor') {
+      return const AttendanceHistory(role: AttendanceRole.tutor);
     }
     if (route == 'studentgroupfees' && role == 'student') return const StudentMyFee();
     if (route == 'parentgroupfees' && role == 'parent') {

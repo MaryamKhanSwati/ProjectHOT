@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/Recommendations.dart';
+import 'package:house_of_tutor/CourseRestrictionCards.dart';
 import 'package:house_of_tutor/FeedbackDialog.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/StudentTutorReplacement.dart';
@@ -140,54 +141,23 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
     int rating,
     String comment,
   ) async {
-    try {
-      final response = await ApiClient.post(
-        '/api/Student/give-feedback',
-        {
-          'tutorId': tutorId,
-          'courseId': courseId,
+    final response = await ApiClient.post(
+      '/api/Student/give-feedback',
+      {
+        'tutorId': tutorId,
+        'courseId': courseId,
 
-          // IMPORTANT:
-          // Rating selected from 1 to 5 stars
-          'rating': rating,
+        // IMPORTANT:
+        // Rating selected from 1 to 5 stars
+        'rating': rating,
 
-          'comment': comment.trim(),
-        },
-      );
+        'comment': comment.trim(),
+      },
+    );
 
-      if (response.statusCode == 200) {
-        await fetchMyTutors();
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Feedback submitted successfully'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } else {
-        final msg = ApiClient.messageFromBody(response.body) ??
-            'Failed to submit feedback';
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+    if (response.statusCode != 200) {
+      throw Exception(ApiClient.messageFromBody(response.body) ??
+          'Failed to submit feedback');
     }
   }
 
@@ -268,8 +238,7 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
     String tutorName,
     String courseName,
   ) async {
-    int? rating;
-    String comment = '';
+    bool sent = false;
 
     await showDialog(
       context: context,
@@ -279,17 +248,26 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
         color: primaryColor,
         commentRequired: true,
         onSubmit: (stars, text) async {
-          rating = stars;
-          comment = text;
+          // A failure throws, so the dialog stays open with the comment.
+          await giveFeedback(tutorId, courseId, stars, text);
+          sent = true;
         },
       ),
     );
 
     // Cancelled
-    if (rating == null || !mounted) return;
+    if (!sent || !mounted) return;
 
-    // Send selected star rating
-    await giveFeedback(tutorId, courseId, rating!, comment);
+    await fetchMyTutors();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Feedback submitted successfully'),
+        backgroundColor: Colors.green,
+      ),
+    );
   }
 
   // ============================================================
@@ -464,6 +442,7 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   children: const [
+                                    StudentRestrictionCards(),
                                     SizedBox(height: 150),
                                     Center(
                                       child: Text(
@@ -483,11 +462,17 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
                                 child: ListView.builder(
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
-                                  itemCount: tutorsList.length,
+                                  // Item 0 holds the course restriction cards.
+                                  itemCount: tutorsList.length + 1,
                                   itemBuilder:
                                       (context, index) {
+                                    if (index == 0) {
+                                      return const StudentRestrictionCards();
+                                    }
                                     final tutor =
-                                        tutorsList[index];
+                                        tutorsList[index - 1];
+                                    final bool isReplaced =
+                                        tutor['isReplaced'] == true;
 
                                     final String tutorName =
                                         tutor['tutorName']
@@ -1034,9 +1019,8 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
                                           // REQUEST TUTOR REPLACEMENT
                                           // (only for ACTIVE tutor assignments)
                                           // ============================================
-                                          if (!isCompleted &&
-                                              tutor['tutorId'] != null &&
-                                              tutor['courseId'] != null) ...[
+                                          if (tutor['tutorId'] != null &&
+                                              tutor['courseId'] != null)
                                             TextButton.icon(
                                               onPressed: () => showDialog(
                                                 context: context,
@@ -1049,6 +1033,13 @@ class _StudentMyTutorState extends State<StudentMyTutor> {
                                               icon: const Icon(Icons.thumb_up_outlined),
                                               label: const Text('Recommend to a student'),
                                             ),
+                                          if (isReplaced)
+                                            const Chip(label: Text('Replaced')),
+
+                                          if (!isCompleted &&
+                                              !isReplaced &&
+                                              tutor['tutorId'] != null &&
+                                              tutor['courseId'] != null) ...[
                                             const SizedBox(height: 9),
                                             SizedBox(
                                               width: double.infinity,

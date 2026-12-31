@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/Punctuality.dart';
 import 'package:house_of_tutor/PaymentHistory.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -583,6 +584,7 @@ class _StudentMyFeeState extends State<StudentMyFee> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
+        FeeChoices(showSettled: true, onChanged: loadStudentFee),
         const SizedBox(height: 60),
         Container(
           padding: const EdgeInsets.all(25),
@@ -655,6 +657,7 @@ class _StudentMyFeeState extends State<StudentMyFee> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
+        FeeChoices(showSettled: true, onChanged: loadStudentFee),
         const Text(
           'My Fee Statement',
           style: TextStyle(

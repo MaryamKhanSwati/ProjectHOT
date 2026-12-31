@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/services/limits.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,9 @@ class _RemindersScreenState extends State<RemindersScreen>
   @override
   void initState() {
     super.initState();
+    loadLimits().then((_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addObserver(this);
     _load();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -263,13 +267,13 @@ class _RemindersScreenState extends State<RemindersScreen>
           color: const Color(0xFFE6F4F1),
           borderRadius: BorderRadius.circular(13),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(Icons.info_outline_rounded, color: _primary, size: 20),
             SizedBox(width: 9),
             Expanded(
               child: Text(
-                'You are reminded 15 minutes before an accepted class. A reminder repeats every 2 minutes until you acknowledge it.',
+                'You are reminded ${limitOf('reminderLeadMinutes')} minutes before an accepted class. A reminder repeats every 2 minutes until you acknowledge it.',
                 style: TextStyle(
                     color: Color(0xFF16665D), fontSize: 12, height: 1.45),
               ),
@@ -293,7 +297,7 @@ class _RemindersScreenState extends State<RemindersScreen>
         icon: Icons.alarm_off_rounded,
         title: 'No class reminders right now',
         message:
-            'When an accepted class is within 15 minutes, its reminder will appear here. Pull down to refresh.',
+            'When an accepted class is within ${limitOf('reminderLeadMinutes')} minutes, its reminder will appear here. Pull down to refresh.',
       );
 
   Widget _stateCard({

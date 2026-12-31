@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
+import 'package:house_of_tutor/LocationMap.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/MapLocationScreen.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -143,12 +145,12 @@ class _StudentProfileState extends State<StudentProfile> {
       final double? lng = lngText.isEmpty ? null : double.tryParse(lngText);
 
       if (latText.isNotEmpty && lat == null) {
-        showMessage('Please enter a valid latitude.', isError: true);
+        showMessage('Please pick your location on the map.', isError: true);
         return false;
       }
 
       if (lngText.isNotEmpty && lng == null) {
-        showMessage('Please enter a valid longitude.', isError: true);
+        showMessage('Please pick your location on the map.', isError: true);
         return false;
       }
 
@@ -442,55 +444,6 @@ class _StudentProfileState extends State<StudentProfile> {
   // COORDINATE BOX
   // =========================================================
 
-  Widget _coordinateBox({
-    required String title,
-    required String value,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: Colors.grey.shade200,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                color: mainColor,
-                size: 16,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: Color(0xff333333),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   // =========================================================
   // ERROR SCREEN
@@ -623,46 +576,7 @@ class _StudentProfileState extends State<StudentProfile> {
                         _card(
                           child: Column(
                             children: [
-                              Stack(
-                                alignment: Alignment.bottomRight,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: mainColor.withOpacity(.35),
-                                        width: 2,
-                                      ),
-                                    ),
-                                    child: CircleAvatar(
-                                      radius: 43,
-                                      backgroundColor:
-                                          mainColor.withOpacity(.12),
-                                      child: Text(
-                                        initials,
-                                        style: TextStyle(
-                                          color: mainColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 30,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.verified,
-                                      color: mainColor,
-                                      size: 21,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              const MyPhoto(),
                               const SizedBox(height: 15),
                               Text(
                                 getValue('full_name'),
@@ -808,24 +722,9 @@ class _StudentProfileState extends State<StudentProfile> {
                                 ),
                               ),
                               const SizedBox(height: 13),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _coordinateBox(
-                                      title: 'Latitude',
-                                      value: getValue('latitude'),
-                                      icon: Icons.explore_outlined,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _coordinateBox(
-                                      title: 'Longitude',
-                                      value: getValue('longitude'),
-                                      icon: Icons.explore_outlined,
-                                    ),
-                                  ),
-                                ],
+                              LocationView(
+                                latitude: getValue('latitude'),
+                                longitude: getValue('longitude'),
                               ),
                             ],
                           ),
@@ -940,7 +839,7 @@ class _EditStudentProfileDialogState extends State<_EditStudentProfileDialog> {
     // Latitude and longitude must be entered together, or both left empty.
     if (lat.isEmpty != lng.isEmpty) {
       widget.onError(
-        'Enter both latitude and longitude, or leave both empty.',
+        'Please pick your location on the map.',
       );
       return;
     }
@@ -1214,51 +1113,15 @@ class _EditStudentProfileDialogState extends State<_EditStudentProfileDialog> {
                   ),
                   const SizedBox(height: 14),
 
-                  _field(
-                    controller: _latitudeController,
-                    label: 'Latitude',
-                    icon: Icons.explore_outlined,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return null;
-                      }
-
-                      final number = double.tryParse(value.trim());
-
-                      if (number == null || number < -90 || number > 90) {
-                        return 'Latitude must be between -90 and 90';
-                      }
-
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-
-                  _field(
-                    controller: _longitudeController,
-                    label: 'Longitude',
-                    icon: Icons.explore_outlined,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return null;
-                      }
-
-                      final number = double.tryParse(value.trim());
-
-                      if (number == null || number < -180 || number > 180) {
-                        return 'Longitude must be between -180 and 180';
-                      }
-
-                      return null;
-                    },
+                  LocationPicker(
+                    latitude: _latitudeController.text,
+                    longitude: _longitudeController.text,
+                    onChanged: (point) => setState(() {
+                      _latitudeController.text =
+                          point.latitude.toStringAsFixed(6);
+                      _longitudeController.text =
+                          point.longitude.toStringAsFixed(6);
+                    }),
                   ),
 
                   const SizedBox(height: 22),

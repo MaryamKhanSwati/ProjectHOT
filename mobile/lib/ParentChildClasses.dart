@@ -706,6 +706,24 @@ class _ParentChildClassesState extends State<ParentChildClasses> {
                   _scheduleInfoRow('Date', classDate),
                 ],
 
+                if (_getItemValue(item, ['requestType']).isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  _scheduleInfoRow('Request Type',
+                      _getItemValue(item, ['requestType'])),
+                ],
+
+                if (_getItemValue(item, ['requestDate']).isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  _scheduleInfoRow(
+                      'Request Date', _formatDate(item['requestDate'])),
+                ],
+
+                if (_getItemValue(item, ['groupName']).isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  _scheduleInfoRow(
+                      'Study Group', _getItemValue(item, ['groupName'])),
+                ],
+
                 if (_getItemValue(item, ['ltRoomName']).isNotEmpty) ...[
                   const SizedBox(height: 9),
                   _scheduleInfoRow(

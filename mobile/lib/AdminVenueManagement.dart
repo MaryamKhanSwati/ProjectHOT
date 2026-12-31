@@ -533,17 +533,6 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
       return;
     }
 
-    final capacity =
-        int.tryParse(capacityController.text.trim());
-
-    if (capacity == null || capacity <= 0) {
-      showMessage(
-        'Please enter a valid capacity.',
-        isError: true,
-      );
-      return;
-    }
-
     if (schedules.isEmpty) {
       showMessage(
         'Please add at least one schedule.',
@@ -567,7 +556,6 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
     try {
       final body = {
         'roomName': roomName,
-        'capacity': capacity,
         'status': 'Active',
         'schedules': schedules.map((schedule) {
           return {
@@ -817,17 +805,6 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
       return;
     }
 
-    final capacity =
-        int.tryParse(capacityController.text.trim());
-
-    if (capacity == null || capacity <= 0) {
-      showMessage(
-        'Please enter a valid capacity.',
-        isError: true,
-      );
-      return;
-    }
-
     if (schedules.isEmpty) {
       showMessage(
         'Please add at least one schedule.',
@@ -851,7 +828,6 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
     try {
       final body = {
         'roomName': roomName,
-        'capacity': capacity,
         'schedules': schedules.map((schedule) {
           return {
             'ltScheduleId': getInt(
@@ -1314,13 +1290,6 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
 
           const SizedBox(height: 14),
 
-          buildTextField(
-            controller: capacityController,
-            label: 'Capacity',
-            hint: 'e.g. 10',
-            icon: Icons.people_outline,
-            keyboardType: TextInputType.number,
-          ),
 
           const SizedBox(height: 22),
 
@@ -1964,7 +1933,7 @@ class _AdminVenueManagementState extends State<AdminVenueManagement> {
                               WrapCrossAlignment.center,
                           children: [
                             Text(
-                              'Capacity: $capacity',
+                              'Tutors at a time: $capacity',
                               style: const TextStyle(
                                 color: Colors.grey,
                                 fontSize: 13,

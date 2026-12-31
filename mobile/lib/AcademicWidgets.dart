@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/FilePreviewScreen.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
 
@@ -104,6 +105,17 @@ Future<void> openDownload(
   }
 }
 
+/// PDFs and images are shown inside the app; other files open outside it.
+Future<void> viewAcademicFile(
+    BuildContext context, String path, String fileName) {
+  final extension = fileName.split('.').last.toLowerCase();
+  if (const ['pdf', 'jpg', 'jpeg', 'png'].contains(extension)) {
+    return openAttendancePage(
+        context, FilePreviewScreen(path: path, name: fileName));
+  }
+  return openDownload(context, path, fileName);
+}
+
 /// A protected file with View and Download actions.
 Widget academicFile(BuildContext context, String path, String fileName,
         {String? label}) =>
@@ -118,7 +130,7 @@ Widget academicFile(BuildContext context, String path, String fileName,
             spacing: 8,
             children: [
               TextButton.icon(
-                onPressed: () => openDownload(context, path, fileName),
+                onPressed: () => viewAcademicFile(context, path, fileName),
                 icon: const Icon(Icons.visibility),
                 label: const Text('View'),
               ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
+import 'package:house_of_tutor/TutorIndividualAttendance.dart'
+    show verificationBadge;
 import 'package:house_of_tutor/services/attendance_service.dart';
 
 // ====================================================================
@@ -179,13 +181,24 @@ class _TutorMarkAttendanceState extends State<TutorMarkAttendance> {
             ),
             const SizedBox(height: 10),
           ],
-          for (final student in students)
+          for (final student in students) ...[
             StudentStatusCard(
               studentName: student.studentName,
               status: _marks[student.studentId],
               onChanged: (status) =>
                   setState(() => _marks[student.studentId] = status),
             ),
+            // Only a saved class has an answer from the student.
+            if (_existing != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: verificationBadge(student.verificationStatus),
+              ),
+              if (student.rejectionReason != null)
+                AttendanceNote('Rejected: ${student.rejectionReason}'),
+              const SizedBox(height: 8),
+            ],
+          ],
           const SizedBox(height: 8),
           TextField(
             controller: _remarks,

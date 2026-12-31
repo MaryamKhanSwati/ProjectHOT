@@ -221,6 +221,8 @@ class StudentMark {
     this.attendanceStatus,
     this.remarks,
     this.isRequired = true,
+    this.verificationStatus,
+    this.rejectionReason,
   });
 
   final int studentId;
@@ -231,12 +233,18 @@ class StudentMark {
   /// Make-up classes only: false once the student no longer has to attend.
   final bool isRequired;
 
+  /// Saved group classes only: the student's answer to the tutor's submission.
+  final String? verificationStatus;
+  final String? rejectionReason;
+
   factory StudentMark.fromJson(Map<dynamic, dynamic> json) => StudentMark(
         studentId: _int(json['studentId']),
         studentName: _str(json['studentName'], 'Student'),
         attendanceStatus: _strOrNull(json['attendanceStatus']),
         remarks: _strOrNull(json['remarks']),
         isRequired: json['isRequired'] != false,
+        verificationStatus: _strOrNull(json['verificationStatus']),
+        rejectionReason: _strOrNull(json['rejectionReason']),
       );
 }
 
@@ -440,8 +448,12 @@ class ReportClass {
     required this.endTime,
     required this.attendanceStatus,
     required this.topics,
+    this.verificationStatus,
+    this.rejectionReason,
   });
 
+  final String? verificationStatus;
+  final String? rejectionReason;
   final int? attendanceId;
   final String classDate;
   final String startTime;
@@ -456,6 +468,8 @@ class ReportClass {
         endTime: _str(json['endTime']),
         attendanceStatus: _str(json['attendanceStatus'], 'Unknown'),
         topics: _list(json['topics'], TopicItem.fromJson),
+        verificationStatus: _strOrNull(json['verificationStatus']),
+        rejectionReason: _strOrNull(json['rejectionReason']),
       );
 }
 

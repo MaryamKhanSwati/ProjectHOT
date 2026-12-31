@@ -11,18 +11,28 @@ String attendanceTopics(dynamic topics) =>
     rows(topics).map((t) => '${t['topicName']}').join(', ');
 
 /// Badge colour for the student's reply to an attendance record.
-AttendanceBadge verificationBadge(dynamic status) => AttendanceBadge(
-      status: switch (status) {
-        'Accepted' => 'Present',
-        'Rejected' => 'Absent',
-        _ => 'Late',
-      },
-      label: switch (status) {
-        'Accepted' => 'Student accepted',
-        'Rejected' => 'Student rejected',
-        _ => 'Waiting for student',
-      },
-    );
+/// [name] is given on group classes, where several students answer.
+AttendanceBadge verificationBadge(dynamic status, {String? name}) {
+  final label = switch (status) {
+    'Accepted' => 'Student accepted',
+    'Rejected' => 'Student rejected',
+    _ => 'Waiting for student',
+  };
+  return AttendanceBadge(
+    status: switch (status) {
+      'Accepted' => 'Present',
+      'Rejected' => 'Absent',
+      _ => 'Late',
+    },
+    label: name == null
+        ? label
+        : '$name: ${switch (status) {
+            'Accepted' => 'accepted',
+            'Rejected' => 'rejected',
+            _ => 'waiting',
+          }}',
+  );
+}
 
 /// Attendance of one-to-one classes, and the students' replies to all records.
 class TutorIndividualAttendance extends StatefulWidget {
@@ -35,7 +45,7 @@ class TutorIndividualAttendance extends StatefulWidget {
 }
 
 class _TutorIndividualAttendanceState extends State<TutorIndividualAttendance> {
-  static const _tabs = ['Classes', 'Student replies'];
+  static const _tabs = ['To mark', 'Marked', 'Student replies'];
   final _page = GlobalKey<AttendancePageState<_Data>>();
   late String _tab = widget.showReplies ? _tabs.last : _tabs.first;
 
@@ -53,6 +63,9 @@ class _TutorIndividualAttendanceState extends State<TutorIndividualAttendance> {
     _page.currentState?.reload();
   }
 
+  bool _inTab(Map<String, dynamic> c) =>
+      (c['isMarked'] == true) == (_tab == _tabs[1]);
+
   @override
   Widget build(BuildContext context) => AttendancePage<_Data>(
         key: _page,
@@ -66,10 +79,14 @@ class _TutorIndividualAttendanceState extends State<TutorIndividualAttendance> {
                   openAttendancePage(context, const IndividualMakeups(tutor: true))),
           AttendanceTabs(
               options: _tabs, value: _tab, onChanged: (tab) => setState(() => _tab = tab)),
-          if (_tab == _tabs.first) ...[
+          if (_tab != _tabs.last) ...[
             if (data.classes.isEmpty)
-              const AttendanceEmpty('No classes in the last 45 days.'),
-            for (final c in data.classes)
+              const AttendanceEmpty('No classes in the last 45 days.')
+            else if (!data.classes.any((c) => _inTab(c)))
+              AttendanceEmpty(_tab == _tabs.first
+                  ? 'Every class has been marked.'
+                  : 'No class has been marked yet.'),
+            for (final c in data.classes.where(_inTab))
               AttendanceCard(
                 onTap: c['canMark'] == true ? () => _mark(c) : null,
                 children: [
@@ -187,6 +204,17 @@ class _TutorMarkIndividualAttendanceState extends State<TutorMarkIndividualAtten
               AttendanceTitle('${data['courseTitle']}'),
               AttendanceNote(
                   '${niceDate('${data['classDate']}')}, ${niceTimeRange('${data['startTime']}', '${data['endTime']}')}'),
+              if (data['teachingMode'] != null)
+                AttendanceNote(data['teachingMode'] == 'Visiting'
+                    ? 'Visiting class'
+                    : 'Non-Visiting class'),
+              if (existing != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: verificationBadge(existing['verificationStatus']),
+                ),
+              ],
               if (existing?['rejectionReason'] != null)
                 AttendanceNote('Student rejected: ${existing!['rejectionReason']}'),
             ]),

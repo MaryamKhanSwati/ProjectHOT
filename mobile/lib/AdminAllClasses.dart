@@ -78,6 +78,19 @@ class ClassItem {
     final time = formatTime(classTime);
     return time.isEmpty ? 'Not available' : time;
   }
+
+  // True when the class fits the search text and the status chip.
+  bool matches(String query, String filter) {
+    final state = status.trim().toLowerCase();
+    if (filter == 'Pending' && state != 'pending') return false;
+    if (filter == 'Completed' && state != 'completed' && state != 'complete') {
+      return false;
+    }
+    final text = query.trim().toLowerCase();
+    return text.isEmpty ||
+        [studentName, tutorName, subjectName]
+            .any((value) => value.toLowerCase().contains(text));
+  }
 }
 
 // ============================================================
@@ -108,6 +121,17 @@ class _AdminAllClassesState extends State<AdminAllClasses> {
   List<ClassItem> classes = [];
 
   bool isLoading = true;
+
+  // Search box and status chips
+  final TextEditingController searchController = TextEditingController();
+  String searchText = '';
+  String statusFilter = 'All';
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
 
   // ============================================================
   // INIT
@@ -528,6 +552,81 @@ class _AdminAllClassesState extends State<AdminAllClasses> {
   // SECTION HEADING
   // ============================================================
 
+  List<ClassItem> get filteredClasses => classes
+      .where((item) => item.matches(searchText, statusFilter))
+      .toList();
+
+  Widget buildFilters() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: searchController,
+            autocorrect: false,
+            onChanged: (value) => setState(() => searchText = value),
+            decoration: InputDecoration(
+              hintText: 'Search by student, tutor, or subject...',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: searchText.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() {
+                        searchController.clear();
+                        searchText = '';
+                      }),
+                    ),
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE9EEF1)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final filter in const ['All', 'Pending', 'Completed'])
+                ChoiceChip(
+                  label: Text(filter),
+                  selected: statusFilter == filter,
+                  onSelected: (_) => setState(() => statusFilter = filter),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget noMatches() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 30),
+      child: Column(
+        children: [
+          Text(
+            'No Matching Classes',
+            style: TextStyle(fontWeight: FontWeight.bold, color: headingColor),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              searchController.clear();
+              searchText = '';
+              statusFilter = 'All';
+            }),
+            child: const Text('Reset Filters'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget buildSectionHeading() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -886,10 +985,15 @@ class _AdminAllClassesState extends State<AdminAllClasses> {
 
                               const SizedBox(height: 15),
 
+                              // SEARCH AND STATUS FILTER
+                              buildFilters(),
+
                               // CLASS LIST
-                              ...classes.map(
+                              ...filteredClasses.map(
                                 (item) => classCard(item),
                               ),
+
+                              if (filteredClasses.isEmpty) noMatches(),
                             ],
                           ),
               ),

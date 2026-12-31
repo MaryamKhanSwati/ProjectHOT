@@ -5,123 +5,15 @@ import 'package:house_of_tutor/AdminDrawer.dart';
 import 'package:house_of_tutor/AdminHome.dart';
 import 'package:house_of_tutor/AdminStudent.dart';
 import 'package:house_of_tutor/AdminSubject.dart';
+import 'package:house_of_tutor/AdminTutorDetailScreen.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 
-/// The details of one tutor in a popup. Also used by tutor monitoring.
+/// Opens the details of one tutor. Also used by tutor monitoring.
 Future<void> showTutorDetails(BuildContext context, int id) async {
-  try {
-    final response = await ApiClient.get(
-      "/api/Admin/tutor/$id",
-    );
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-
-      if (!context.mounted) return;
-
-      showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text(
-              data["fullName"] ?? "",
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    "Email: ${data["email"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Phone: ${data["phone"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "CNIC: ${data["cnic"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Qualification: "
-                    "${data["qualification"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Experience: "
-                    "${data["experience"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Location: "
-                    "${data["location"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Radius: "
-                    "${data["radius"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Status: "
-                    "${data["status"] ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Subjects: "
-                    "${(data["subjects"] as List?)?.join(", ") ?? "-"}",
-                  ),
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "Rating: "
-                    "${data["rating"]?.toStringAsFixed(1) ?? "0.0"} "
-                    "(${data["totalReviews"] ?? 0} reviews)",
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: const Text("Close"),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Failed to load tutor details",
-          ),
-        ),
-      );
-    }
-  } catch (e) {
-    if (!context.mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Error: $e"),
-      ),
-    );
-  }
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => AdminTutorDetailScreen(tutorId: id)),
+  );
 }
 
 class AdminApprovedTutor extends StatefulWidget {

@@ -245,6 +245,8 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
       problem = 'Select the date and time slot.';
     } else if (!start.isBefore(end)) {
       problem = 'End time must be after start time.';
+    } else if (_roomId == null) {
+      problem = 'Select an LT room.';
     }
     if (problem != null) {
       return showAttendanceMessage(context, problem, error: true);
@@ -426,12 +428,11 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
           const AttendanceNote('No LT room is free at this time.')
         else if (rooms.isNotEmpty)
           AttendanceDropdown<int?>(
-          label: 'LT room (optional)',
-          placeholder: 'No room',
+          label: 'LT room',
+          placeholder: 'Select a room',
           selected: [_roomId],
           onChanged: (ids) => setState(() => _roomId = ids.first),
           options: [
-            const AttendanceOption(null, 'No room'),
             for (final room in _freeRooms ?? rooms)
               AttendanceOption(room.ltRoomId, room.roomName),
           ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
 import 'package:house_of_tutor/StudentTutorReplacement.dart'
     show RecommendedTutorCard, replacementStatusColor;
 
@@ -453,6 +454,17 @@ class _AdminReplacementDetailScreenState
       return;
     }
 
+    var tutorName = 'the selected tutor';
+    for (final t in recommendations) {
+      if (t is Map && (t['tutor_id'] as num?)?.toInt() == selectedTutorId) {
+        tutorName = '${t['tutor_name'] ?? t['tutorName'] ?? tutorName}';
+      }
+    }
+    final confirmed = await scheduleConfirm(context, 'Approve Request',
+        'Approve this replacement and send the assignment request to $tutorName?',
+        confirm: 'Approve');
+    if (!confirmed || !mounted) return;
+
     await _review('Approved', tutorId: selectedTutorId);
   }
 
@@ -628,9 +640,23 @@ class _AdminReplacementDetailScreenState
             ),
           if (request!['admin_remarks'] != null)
             _row('Admin remarks', '${request!['admin_remarks']}'),
+          if (request!['request_date'] != null)
+            _row('Requested on', _day(request!['request_date'])),
         ],
       ),
     );
+  }
+
+  String _day(dynamic value) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final date = DateTime.tryParse('${value ?? ''}');
+    return date == null
+        ? '-'
+        : '${date.day.toString().padLeft(2, '0')} '
+            '${months[date.month - 1]} ${date.year}';
   }
 
   Widget _summaryCard() {
@@ -651,6 +677,9 @@ class _AdminReplacementDetailScreenState
           _row('Total classes', '${summary?['total_classes'] ?? '-'}'),
           _row('Conducted classes', '${summary?['completed_classes'] ?? '-'}'),
           _row('Remaining classes', '${summary?['remaining_classes'] ?? '-'}'),
+          _row('Future class rows', '${summary?['future_class_rows'] ?? '-'}'),
+          if (request!['transfer_date'] != null)
+            _row('Transfer date', _day(request!['transfer_date'])),
           if (request!['transferred_classes'] != null &&
               (request!['transferred_classes'] as num) > 0)
             _row('Transferred classes', '${request!['transferred_classes']}'),

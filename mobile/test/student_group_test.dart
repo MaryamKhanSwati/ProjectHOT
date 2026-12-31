@@ -46,7 +46,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: StudentGroup()));
     await tester.pumpAndSettle();
     expect(find.text('Manage Classmates'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Leave Group'), 200,
+    // The creator may leave too, so both cards have the button.
+    await tester.scrollUntilVisible(find.text('Leave Group').first, 200,
         scrollable: find.byType(Scrollable).last);
 
     await tester.tap(find.text('Invitations'));

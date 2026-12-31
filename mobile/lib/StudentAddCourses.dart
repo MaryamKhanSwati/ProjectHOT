@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:house_of_tutor/PlanLabels.dart';
 import 'package:house_of_tutor/StudentHome.dart';
 import 'package:house_of_tutor/StudentAllClasses.dart';
 import 'package:house_of_tutor/StudentCourses.dart';
@@ -53,9 +54,9 @@ class _PlanOption {
 }
 
 const List<_PlanOption> _plans = [
-  _PlanOption('normal', 'Normal', '16 weeks, 1 class per week'),
-  _PlanOption('fast8', 'Fast Track', '8 weeks, 2 classes per week'),
-  _PlanOption('fast4', 'Fast Track', '4 weeks, 4 classes per week'),
+  _PlanOption('normal', 'Normal: 16 x 1', '16 weeks, 1 one-hour class per week, 16 hours in total'),
+  _PlanOption('fast8', 'Medium: 8 x 2', '8 weeks, 2 one-hour classes per week, 16 hours in total'),
+  _PlanOption('fast4', 'Fast: 4 x 4', '4 weeks, 4 one-hour classes per week, 16 hours in total'),
 ];
 
 // ====================================================================
@@ -601,25 +602,27 @@ class _ImageViewerScreenState extends State<_ImageViewerScreen> {
 class _ContentFormResult {
   final String description;
   final List<File> files;
-  final String planKey;
 
-  _ContentFormResult(this.description, this.files, this.planKey);
+  _ContentFormResult(this.description, this.files);
 }
 
 Future<_ContentFormResult?> _showContentForm(
   BuildContext context, {
   required String courseName,
   String submitLabel = 'Upload Selected Files',
-  bool showPlan = false,
+  bool confirmClose = false,
 }) {
   return showModalBottomSheet<_ContentFormResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
+    // A required upload can only be closed after a warning.
+    isDismissible: !confirmClose,
+    enableDrag: !confirmClose,
     builder: (_) => _ContentFormSheet(
       courseName: courseName,
       submitLabel: submitLabel,
-      showPlan: showPlan,
+      confirmClose: confirmClose,
     ),
   );
 }
@@ -627,12 +630,12 @@ Future<_ContentFormResult?> _showContentForm(
 class _ContentFormSheet extends StatefulWidget {
   final String courseName;
   final String submitLabel;
-  final bool showPlan;
+  final bool confirmClose;
 
   const _ContentFormSheet({
     required this.courseName,
     required this.submitLabel,
-    this.showPlan = false,
+    this.confirmClose = false,
   });
 
   @override
@@ -645,7 +648,6 @@ class _ContentFormSheetState extends State<_ContentFormSheet> {
   final List<File> files = [];
   final List<String> fileNames = [];
   String error = '';
-  String selectedPlan = 'normal';
 
   @override
   void dispose() {
@@ -706,74 +708,46 @@ class _ContentFormSheetState extends State<_ContentFormSheet> {
       _ContentFormResult(
         descCtrl.text.trim(),
         List<File>.from(files),
-        selectedPlan,
       ),
     );
   }
 
-  Widget _planTile(_PlanOption plan) {
-    final bool selected = selectedPlan == plan.key;
-
-    return GestureDetector(
-      onTap: () => setState(() => selectedPlan = plan.key),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: selected ? _tealSoft : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? _teal : _border,
-            width: selected ? 1.5 : 1,
+  Future<void> _close() async {
+    if (!widget.confirmClose) {
+      Navigator.pop(context);
+      return;
+    }
+    final close = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Course Content Required'),
+        content: const Text(
+            'Course Content is required for this course. Are you sure you want to close?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Continue Uploading'),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selected ? _teal : _muted,
-              size: 22,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    plan.title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: selected ? _teal : _ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    plan.subtitle,
-                    style: const TextStyle(fontSize: 12, color: _muted),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              '16 classes',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selected ? _teal : _muted,
-              ),
-            ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Close', style: TextStyle(color: _danger)),
+          ),
+        ],
       ),
     );
+    if (close == true && mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final bool hasFiles = files.isNotEmpty;
 
-    return Padding(
+    return PopScope(
+      canPop: !widget.confirmClose,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         constraints: BoxConstraints(
@@ -817,15 +791,9 @@ class _ContentFormSheetState extends State<_ContentFormSheet> {
                         ],
                       ),
                     ),
-                    _circleClose(() => Navigator.pop(context)),
+                    _circleClose(_close),
                   ],
                 ),
-
-                // Study plan (only when adding a new course)
-                if (widget.showPlan) ...[
-                  _fieldLabel('Study Plan *'),
-                  ..._plans.map(_planTile),
-                ],
 
                 _fieldLabel('Description (Optional)'),
                 TextField(
@@ -1008,7 +976,7 @@ class _ContentFormSheetState extends State<_ContentFormSheet> {
 
                 Center(
                   child: TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _close,
                     child: const Text(
                       'Cancel',
                       style: TextStyle(
@@ -1023,6 +991,7 @@ class _ContentFormSheetState extends State<_ContentFormSheet> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1608,20 +1577,14 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
 
     if (id == 0 || addingIds.contains(id)) return;
 
-    final form = await _showContentForm(
-      context,
-      courseName: _courseNameOf(course),
-      submitLabel: 'Add Course & Upload',
-      showPlan: true,
-    );
+    final planKey = await _choosePlan('Enroll', Icons.check);
 
-    if (form == null || !mounted) return;
+    if (planKey == null || !mounted) return;
 
     setState(() => addingIds.add(id));
 
     String? error;
     bool added = false;
-    int uploaded = 0;
 
     try {
       // STEP 1: add the course with the chosen plan
@@ -1629,46 +1592,18 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
         '/api/Student/add-courses',
         {
           'courseIds': [id],
-          'planKey': form.planKey,
+          'planKey': planKey,
         },
       );
 
       if (_isSuccess(addResponse.statusCode)) {
         added = true;
-
-        // STEP 2: ONE request with ALL files (backend creates one
-        // content record per file, title = file name without extension)
-        final res = await _sendFile(
-          method: 'POST',
-          endpoint: '/api/Student/upload-course-content',
-          fields: {
-            'course_id': id.toString(),
-            'description': form.description,
-          },
-          files: form.files,
-        );
-
-        if (_isSuccess(res.statusCode)) {
-          final data = _decode(res.body);
-          if (data is Map && data['totalUploaded'] is int) {
-            uploaded = data['totalUploaded'] as int;
-          } else {
-            uploaded = form.files.length;
-          }
-        } else {
-          debugPrint('UPLOAD FAILED: ${res.statusCode} ${res.body}');
-          error = 'Course added, but upload failed: '
-              '${_errorText(res, 'Upload failed')}. '
-              'Open the course and upload the files again.';
-        }
       } else {
         final data = await ApiClient.decodeJson(addResponse);
         error = _messageOf(data, 'Failed to add course.');
       }
     } catch (e) {
-      error = added
-          ? 'Course added, but upload failed: $e. Open the course and upload again.'
-          : 'Error: $e';
+      error = 'Error: $e';
     }
 
     if (!mounted) return;
@@ -1685,14 +1620,61 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
       }
     });
 
-    if (error == null) {
-      _snack(
-        uploaded == 1
-            ? 'Course added and 1 file uploaded.'
-            : 'Course added and $uploaded files uploaded.',
-      );
-    } else {
+    if (error != null) {
       _snack(error, error: true);
+      return;
+    }
+
+    _snack('Course added.');
+    // STEP 2: ask for the course content
+    await _uploadNewCourseContent(course);
+  }
+
+  Future<void> _uploadNewCourseContent(Map<String, dynamic> course) async {
+    final int id = _courseIdOf(course);
+    final form = await _showContentForm(
+      context,
+      courseName: _courseNameOf(course),
+      confirmClose: true,
+    );
+
+    if (form == null || !mounted) return;
+
+    try {
+      // ONE request with ALL files (backend creates one content record
+      // per file, title = file name without extension)
+      final res = await _withLoader(
+        context,
+        () => _sendFile(
+          method: 'POST',
+          endpoint: '/api/Student/upload-course-content',
+          fields: {
+            'course_id': id.toString(),
+            'description': form.description,
+          },
+          files: form.files,
+        ),
+      );
+
+      if (_isSuccess(res.statusCode)) {
+        final data = _decode(res.body);
+        final uploaded = data is Map && data['totalUploaded'] is int
+            ? data['totalUploaded'] as int
+            : form.files.length;
+        _snack(uploaded == 1
+            ? '1 file uploaded successfully.'
+            : '$uploaded files uploaded successfully.');
+      } else {
+        debugPrint('UPLOAD FAILED: ${res.statusCode} ${res.body}');
+        _snack(
+          'Upload failed: ${_errorText(res, 'Upload failed')}. '
+          'Open the course and upload the files again.',
+          error: true,
+        );
+      }
+    } catch (e) {
+      _snack('Upload failed: $e. Open the course and upload again.',
+          error: true);
     }
   }
 
@@ -2110,12 +2092,9 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
     );
   }
 
-  Future<void> openTopTutorsFromCatalog(Map<String, dynamic> course) async {
-    final courseId = _courseIdOf(course);
-    if (courseId <= 0) return;
-
+  Future<String?> _choosePlan(String confirmLabel, IconData icon) {
     var selectedPlan = _plans.first.key;
-    final planKey = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -2140,13 +2119,20 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
             ),
             FilledButton.icon(
               onPressed: () => Navigator.pop(dialogContext, selectedPlan),
-              icon: const Icon(Icons.star_rounded),
-              label: const Text('View Top 5'),
+              icon: Icon(icon),
+              label: Text(confirmLabel),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> openTopTutorsFromCatalog(Map<String, dynamic> course) async {
+    final courseId = _courseIdOf(course);
+    if (courseId <= 0) return;
+
+    final planKey = await _choosePlan('View Top 5', Icons.star_rounded);
 
     if (planKey == null || !mounted) return;
     Navigator.push(
@@ -2433,6 +2419,11 @@ class _StudentAddCoursesState extends State<StudentAddCourses> {
                         ),
                       ],
                     ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${planLabel(course['selected_classes_per_week'])} (weeks x classes per week)',
+                    style: const TextStyle(fontSize: 12, color: _muted),
                   ),
                   const SizedBox(height: 4),
                   const Text(

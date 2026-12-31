@@ -139,14 +139,27 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
   }
 
   /// A small form used for corrections and reviews.
-  Future<Map<String, dynamic>?> _markDialog(String title, Map<String, dynamic> s,
-      {required bool correction}) {
+  /// Shows the server's answer and refreshes, after a dialog has sent its form.
+  Future<void> _sent(dynamic result) async {
+    if (result == null || !mounted) return;
+    showAttendanceMessage(
+        context, result is Map ? '${result['message']}' : 'Done.');
+    await _page.currentState?.reload();
+  }
+
+  // The dialog sends the form itself and stays open when the server refuses it,
+  // so nothing the tutor typed is lost.
+  Future<dynamic> _markDialog(String title, Map<String, dynamic> s,
+      {required bool correction, required String url}) {
     final marks = TextEditingController(text: s['marks'] == null ? '' : num2(s['marks']));
     final feedback = TextEditingController(text: '${s['feedback'] ?? ''}');
     final reason = TextEditingController();
     var absent = s['isAbsent'] == true;
-    return showDialog<Map<String, dynamic>>(
+    var sending = false;
+    String? error;
+    return showDialog<dynamic>(
       context: context,
+      barrierDismissible: false,
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, update) => AlertDialog(
           title: Text(title),
@@ -178,18 +191,49 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
                       controller: reason,
                       maxLength: 500,
                       decoration: attendanceInput('Reason for correction (required)')),
+                if (error != null)
+                  Text(error!, style: const TextStyle(color: refDanger)),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+            TextButton(
+                onPressed: sending ? null : () => Navigator.pop(dialog),
+                child: const Text('Cancel')),
             FilledButton(
-              onPressed: () => Navigator.pop(dialog, {
-                'marks': absent ? null : num.tryParse(marks.text.trim()),
-                if (correction) 'isAbsent': absent,
-                'feedback': feedback.text.trim(),
-                if (correction) 'reason': reason.text.trim(),
-              }),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final text = marks.text.trim();
+                      if (!absent &&
+                          text.isNotEmpty &&
+                          num.tryParse(text) == null) {
+                        update(() => error = 'Invalid marks. Enter a number.');
+                        return;
+                      }
+                      update(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        final result = await AcademicService.post(url, {
+                          'marks': absent ? null : num.tryParse(text),
+                          if (correction) 'isAbsent': absent,
+                          'feedback': feedback.text.trim(),
+                          if (correction) 'reason': reason.text.trim(),
+                        });
+                        if (dialog.mounted) {
+                          Navigator.pop(dialog, result ?? true);
+                        }
+                      } catch (failure) {
+                        if (dialog.mounted) {
+                          update(() {
+                            sending = false;
+                            error = '$failure';
+                          });
+                        }
+                      }
+                    },
               child: const Text('Save'),
             ),
           ],
@@ -241,8 +285,11 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
     DateTime? date;
     DateTime? deadline;
     final assignment = a['assessmentType'] == 'Assignment';
-    final body = await showDialog<Map<String, dynamic>>(
+    var sending = false;
+    String? error;
+    final result = await showDialog<dynamic>(
       context: context,
+      barrierDismissible: false,
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, update) => AlertDialog(
           title: const Text('Create retake'),
@@ -284,24 +331,52 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
                       if (picked != null) update(() => deadline = picked);
                     },
                   ),
+                if (error != null)
+                  Text(error!, style: const TextStyle(color: refDanger)),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancel')),
+            TextButton(
+                onPressed: sending ? null : () => Navigator.pop(dialog),
+                child: const Text('Cancel')),
             FilledButton(
-              onPressed: () => Navigator.pop(dialog, {
-                'studentIds': chosen,
-                'assessmentDate': date == null ? null : isoLocal(date!).split('T').first,
-                'submissionDeadline': deadline == null ? null : isoLocal(deadline!),
-              }),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      update(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        final answer =
+                            await AcademicService.post('$_base/retake', {
+                          'studentIds': chosen,
+                          'assessmentDate': date == null
+                              ? null
+                              : isoLocal(date!).split('T').first,
+                          'submissionDeadline':
+                              deadline == null ? null : isoLocal(deadline!),
+                        });
+                        if (dialog.mounted) {
+                          Navigator.pop(dialog, answer ?? true);
+                        }
+                      } catch (failure) {
+                        if (dialog.mounted) {
+                          update(() {
+                            sending = false;
+                            error = '$failure';
+                          });
+                        }
+                      }
+                    },
               child: const Text('Create draft'),
             ),
           ],
         ),
       ),
     );
-    if (body != null) await _run(() => AcademicService.post('$_base/retake', body));
+    await _sent(result);
   }
 
   @override
@@ -479,6 +554,7 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
           ),
           TextField(
             controller: entry.feedback,
+            maxLength: 2000,
             decoration: attendanceInput('Feedback (optional)'),
             onChanged: (_) => entry.changed = true,
           ),
@@ -489,10 +565,11 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
               title: 'Review submission',
               outlined: true,
               onPressed: () async {
-                final body = await _markDialog('Review · ${s['name']}', s, correction: false);
-                if (body != null) {
+                final result = await _markDialog('Review · ${s['name']}', s,
+                    correction: false, url: '$_base/students/$id/review');
+                if (result != null) {
                   entry.changed = false;
-                  await _run(() => AcademicService.post('$_base/students/$id/review', body));
+                  await _sent(result);
                 }
               },
             ),
@@ -505,10 +582,8 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
             title: 'Correct result',
             outlined: true,
             onPressed: () async {
-              final body = await _markDialog('Correct · ${s['name']}', s, correction: true);
-              if (body != null) {
-                await _run(() => AcademicService.post('$_base/students/$id/correct', body));
-              }
+              await _sent(await _markDialog('Correct · ${s['name']}', s,
+                  correction: true, url: '$_base/students/$id/correct'));
             },
           ),
           if ((s['corrections'] ?? 0) > 0)
@@ -519,8 +594,9 @@ class _TutorAssessmentDetailState extends State<TutorAssessmentDetail> {
         if (a['assessmentType'] == 'Assignment' && a['status'] != 'Draft' && !published)
           TextButton(
             onPressed: () async {
+              final next = DateTime.now().add(const Duration(days: 1));
               final until = await pickDayTime(
-                  context, DateTime.now().add(const Duration(days: 1)));
+                  context, DateTime(next.year, next.month, next.day, 23, 59));
               if (until != null) {
                 await _run(() => AcademicService.post(
                     '$_base/students/$id/allow-resubmission', {'until': isoLocal(until)}));

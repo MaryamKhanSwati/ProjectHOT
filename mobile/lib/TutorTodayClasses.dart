@@ -1,3 +1,6 @@
+import 'package:house_of_tutor/Punctuality.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
+import 'package:house_of_tutor/FeatureWidgets.dart' show showNotice;
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/ReschedulePicker.dart';
 import 'package:house_of_tutor/TutorIndividualAttendance.dart';
@@ -293,6 +296,29 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
     });
   }
 
+  // Success text with the course progress sent by the server.
+  String completionMessage(String body) {
+    Object? data;
+    try {
+      data = jsonDecode(body);
+    } catch (_) {}
+    if (data is! Map) return 'Class completed successfully.';
+    var message = '${data['message'] ?? 'Class completed successfully.'}';
+    final total = data['total_classes'];
+    if (total is num && total > 0) {
+      message += '\n\nCourse Progress: ${data['completed_classes']}/$total'
+          '\nRemaining Classes: ${data['remaining_classes']}';
+    }
+    if (data['plan_status'] != null) {
+      message += '\nCourse Status: ${data['plan_status']}';
+    }
+    if (data['course_completed'] == true) {
+      message +=
+          '\n\nCongratulations! All required course classes have been completed.';
+    }
+    return message;
+  }
+
   // =====================================================
   // COMPLETE CLASS API
   // PUT /api/Tutor/complete-class/{requestId}
@@ -301,6 +327,11 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
   // =====================================================
 
   Future<void> completeClass(int requestId) async {
+    final confirmed = await scheduleConfirm(context, 'Complete Class',
+        'Are you sure you want to mark this class as complete?',
+        cancel: 'No', confirm: 'Yes, Complete');
+    if (!confirmed || !mounted) return;
+
     setProcessing(requestId, true);
 
     try {
@@ -315,10 +346,7 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
       if (!mounted) return;
 
       if (response.statusCode == 200) {
-        showMessage(
-          'Class marked as completed successfully.',
-          success: true,
-        );
+        await showNotice(context, 'Success', completionMessage(response.body));
 
         // Refresh classes after successful completion.
         await fetchTodayClasses();
@@ -852,6 +880,19 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
                   ],
                 ),
 
+                if ('${data['group_name'] ?? ''}'.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Icon(Icons.groups_outlined,
+                        size: 16, color: Color(0xFF8A969C)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Group: ${data['group_name']}',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ],
                 if ('${data['lt_room_name'] ?? ''}'.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Row(children: [
@@ -1278,6 +1319,10 @@ class _TutorTodayClassesState extends State<TutorTodayClasses> {
 
                   // Header function called here.
                   buildHeader(),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18),
+                    child: ClassTiming(),
+                  ),
 
                   // Section title.
                   Padding(

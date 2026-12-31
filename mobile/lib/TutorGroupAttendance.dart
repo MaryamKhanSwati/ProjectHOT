@@ -4,6 +4,8 @@ import 'package:house_of_tutor/AttendanceReport.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/GroupClassList.dart';
 import 'package:house_of_tutor/TutorMarkAttendance.dart';
+import 'package:house_of_tutor/TutorIndividualAttendance.dart'
+    show verificationBadge;
 import 'package:house_of_tutor/services/attendance_service.dart';
 
 // ====================================================================
@@ -167,6 +169,21 @@ class _TutorGroupAttendanceDetailState
                 ),
             ],
           ),
+          const SizedBox(height: 6),
+          // What each student answered about this submission.
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final mark in item.attendance)
+                verificationBadge(mark.verificationStatus,
+                    name: mark.studentName),
+            ],
+          ),
+          for (final mark in item.attendance)
+            if (mark.rejectionReason != null)
+              AttendanceNote(
+                  '${mark.studentName} rejected: ${mark.rejectionReason}'),
           const SizedBox(height: 4),
           const AttendanceNote('Tap to edit'),
         ],

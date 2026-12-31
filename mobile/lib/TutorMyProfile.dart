@@ -1,4 +1,9 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
+import 'package:house_of_tutor/LocationMap.dart';
+import 'package:house_of_tutor/services/limits.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
 import 'package:house_of_tutor/services/compare_selection_store.dart';
 import 'package:house_of_tutor/CompareWidgets.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
@@ -60,6 +65,9 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
   @override
   void initState() {
     super.initState();
+    loadLimits().then((_) {
+      if (mounted) setState(() {});
+    });
     fetchTutorProfile();
   }
 
@@ -274,7 +282,7 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
           isSaving = false;
         });
         showMessage(enabled
-            ? 'Extended-radius teaching enabled. Double fee applies '
+            ? 'Extended-radius teaching enabled. The extended radius fee applies '
                 'outside your normal radius.'
             : 'Extended-radius teaching disabled. Normal fee applies.');
       } else {
@@ -320,19 +328,19 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
       final double? lng = lngText.isEmpty ? null : double.tryParse(lngText);
 
       if (latText.isNotEmpty && lat == null) {
-        showMessage('Please enter a valid latitude.', isError: true);
+        showMessage('Please pick your location on the map.', isError: true);
         return false;
       }
 
       if (lngText.isNotEmpty && lng == null) {
-        showMessage('Please enter a valid longitude.', isError: true);
+        showMessage('Please pick your location on the map.', isError: true);
         return false;
       }
 
       // Latitude and longitude must be entered together, or both empty.
       if ((lat == null) != (lng == null)) {
         showMessage(
-          'Enter both latitude and longitude, or leave both empty.',
+          'Please pick your location on the map.',
           isError: true,
         );
         return false;
@@ -400,6 +408,14 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
           return false;
         }
 
+        if (maximumExtendedRadiusKm > limitOf('maxRadiusKm')) {
+          showMessage(
+            'Maximum Extended Radius cannot exceed '
+            '${limitOf('maxRadiusKm')} KM.',
+            isError: true,
+          );
+          return false;
+        }
         if (maximumExtendedRadiusKm <= radiusKm) {
           showMessage(
             'Maximum Extended Radius must be greater than your '
@@ -774,24 +790,7 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
                         _card(
                           child: Row(
                             children: [
-                              Container(
-                                height: 64,
-                                width: 64,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F5F2),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    initials,
-                                    style: TextStyle(
-                                      fontSize: 23,
-                                      fontWeight: FontWeight.bold,
-                                      color: mainColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              const MyPhoto(size: 64),
                               const SizedBox(width: 15),
                               Expanded(
                                 child: Column(
@@ -901,7 +900,7 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
                                       : (_maximumExtendedRadiusText.isEmpty
                                           ? 'Enabled'
                                           : 'Up to $_maximumExtendedRadiusText km '
-                                              '(double fee beyond '
+                                              '(${extendedFeeWords.toLowerCase()} fee beyond '
                                               '${getValue('radius')} km)'),
                                 ),
                               ],
@@ -926,10 +925,10 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
                                     'I Also Teach Outside My Radius',
                                     style: TextStyle(fontWeight: FontWeight.w700),
                                   ),
-                                  subtitle: const Text(
+                                  subtitle: Text(
                                     'Students beyond your normal radius can find you '
                                     'through Urgent Tutor Search, up to your maximum '
-                                    'extended radius. You agree to charge DOUBLE your '
+                                    'extended radius. You agree to charge $extendedFeeWords your '
                                     'normal teaching fee for those students. Within '
                                     'your normal radius the normal fee always applies.',
                                   ),
@@ -957,7 +956,7 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
                                                 ? 'Maximum extended radius: not set'
                                                 : 'Maximum extended radius: '
                                                     '$_maximumExtendedRadiusText km — '
-                                                    'double fee beyond '
+                                                    '${extendedFeeWords.toLowerCase()} fee beyond '
                                                     '${getValue('radius')} km',
                                             style: TextStyle(
                                               fontSize: 12.5,
@@ -1028,24 +1027,9 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
                               const SizedBox(height: 15),
                               Divider(color: Colors.grey.shade100, height: 1),
                               const SizedBox(height: 15),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _coordinateBox(
-                                      title: 'Latitude',
-                                      value: getValue('latitude'),
-                                      icon: Icons.my_location_outlined,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: _coordinateBox(
-                                      title: 'Longitude',
-                                      value: getValue('longitude'),
-                                      icon: Icons.explore_outlined,
-                                    ),
-                                  ),
-                                ],
+                              LocationView(
+                                latitude: getValue('latitude'),
+                                longitude: getValue('longitude'),
                               ),
                             ],
                           ),
@@ -1085,60 +1069,6 @@ class _TutorMyProfileState extends State<TutorMyProfile> {
     );
   }
 
-  Widget _coordinateBox({
-    required String title,
-    required String value,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: Colors.grey.shade200,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                color: mainColor,
-                size: 16,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xff333333),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ============================================================
@@ -1254,8 +1184,8 @@ class _ExtendedRadiusDialogState extends State<_ExtendedRadiusDialog> {
                 color: const Color(0xFFFFF4E5),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
-                'By enabling this option you agree to charge DOUBLE '
+              child: Text(
+                'By enabling this option you agree to charge $extendedFeeWords '
                 'your normal teaching fee for students located '
                 'outside your normal radius but within your '
                 'extended radius. Within your normal radius the '
@@ -1357,6 +1287,34 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
 
   bool _saving = false;
 
+  // Form values when the dialog opened, to notice unsaved changes.
+  late final List<String> _startValues;
+
+  List<String> _formValues() => [
+        _nameController.text,
+        _phoneController.text,
+        _cnicController.text,
+        _qualificationController.text,
+        _experienceController.text,
+        _radiusController.text,
+        _locationController.text,
+        _latitudeController.text,
+        _longitudeController.text,
+        _extendedRadiusController.text,
+        '$_teachOutsideRadius',
+      ];
+
+  Future<void> _close() async {
+    if (_saving) return;
+    if (!listEquals(_startValues, _formValues())) {
+      final discard = await scheduleConfirm(context, 'Discard Changes',
+          'Are you sure you want to discard your changes?',
+          cancel: 'Continue Editing', confirm: 'Discard', danger: true);
+      if (!discard) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Color get _mainColor => widget.mainColor;
 
   @override
@@ -1397,6 +1355,7 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
       // the field must show and validate "15".
       text: _wholeIntText(data['maximum_extended_radius']),
     );
+    _startValues = _formValues();
   }
 
   /// Parses a whole number from 15, 15.0, "15" or "15.0".
@@ -1447,7 +1406,7 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
     // Latitude and longitude must be entered together, or both empty.
     if (lat.isEmpty != lng.isEmpty) {
       widget.onError(
-        'Enter both latitude and longitude, or leave both empty.',
+        'Please pick your location on the map.',
       );
       return;
     }
@@ -1608,7 +1567,10 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_saving,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
       child: Dialog(
         backgroundColor: Colors.white,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -1644,7 +1606,7 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
                       ),
                       IconButton(
                         onPressed:
-                            _saving ? null : () => Navigator.of(context).pop(),
+                            _saving ? null : _close,
                         icon: const Icon(Icons.close_rounded),
                       ),
                     ],
@@ -1750,10 +1712,10 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              subtitle: const Text(
+                              subtitle: Text(
                                 'Students outside your normal radius but within '
                                 'your extended radius can book you through Urgent '
-                                'Tutor Search and are charged DOUBLE your normal '
+                                'Tutor Search and are charged $extendedFeeWords your normal '
                                 'teaching fee.',
                                 style: TextStyle(fontSize: 11.5),
                               ),
@@ -1827,35 +1789,15 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
                           ),
                           const SizedBox(height: 14),
 
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: _field(
-                                  controller: _latitudeController,
-                                  label: 'Latitude',
-                                  icon: Icons.my_location_outlined,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                    signed: true,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _field(
-                                  controller: _longitudeController,
-                                  label: 'Longitude',
-                                  icon: Icons.explore_outlined,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                    signed: true,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          LocationPicker(
+                            latitude: _latitudeController.text,
+                            longitude: _longitudeController.text,
+                            onChanged: (point) => setState(() {
+                              _latitudeController.text =
+                                  point.latitude.toStringAsFixed(6);
+                              _longitudeController.text =
+                                  point.longitude.toStringAsFixed(6);
+                            }),
                           ),
 
                           const SizedBox(height: 8),
@@ -1873,7 +1815,7 @@ class _EditTutorProfileDialogState extends State<_EditTutorProfileDialog> {
                         child: OutlinedButton(
                           onPressed: _saving
                               ? null
-                              : () => Navigator.of(context).pop(),
+                              : _close,
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 13),
                             side: BorderSide(color: Colors.grey.shade300),
@@ -1972,6 +1914,9 @@ class _TutorProfileState extends State<TutorProfile> {
   @override
   void initState() {
     super.initState();
+    loadLimits().then((_) {
+      if (mounted) setState(() {});
+    });
     _loadProfile();
   }
 
@@ -2557,7 +2502,7 @@ class _TutorProfileState extends State<TutorProfile> {
                 if (extended != null &&
                     extended.toString().trim().isNotEmpty) {
                   return 'Accepted up to $extended km '
-                      '(Urgent Tutor / Double Fee beyond normal radius)';
+                      '(Urgent Tutor / Extended Radius Fee beyond normal radius)';
                 }
                 return 'Accepted by request';
               }(),

@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/FeatureWidgets.dart' show showNotice;
+import 'package:house_of_tutor/Punctuality.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
@@ -97,6 +99,7 @@ class _AttendanceHistoryState extends State<AttendanceHistory> {
                       'Tap to review the attendance your tutor submitted.'),
                 ],
               ),
+            if (widget.role == AttendanceRole.student) const ReportTutor(),
             AttendanceTabs(
               options: _tabs,
               value: _tab,
@@ -133,6 +136,7 @@ class _AttendanceHistoryState extends State<AttendanceHistory> {
                   ]),
                   if (attendanceTopics(r['topics']).isNotEmpty)
                     AttendanceNote('Topics: ${attendanceTopics(r['topics'])}'),
+                  TimingLine(r),
                   if (r['verificationStatus'] == 'Rejected' &&
                       r['rejectionReason'] != null)
                     AttendanceNote('Rejected: ${r['rejectionReason']}'),
@@ -164,9 +168,17 @@ class AttendanceRecordDetail extends StatefulWidget {
 class _AttendanceRecordDetailState extends State<AttendanceRecordDetail> {
   final _page = GlobalKey<AttendancePageState<Map<String, dynamic>>>();
   bool _busy = false;
+  bool? _satisfied;
+  int _decided = 0;
 
-  Future<void> _decide(String decision) async {
+  Future<void> _decide(String decision, Map<String, dynamic> record) async {
     if (_busy) return;
+    final satisfied = _satisfied;
+    if (decision == 'Accepted' &&
+        needsSatisfaction(record) &&
+        satisfied == null) {
+      return showNotice(context, 'One question first', satisfactionNeeded);
+    }
     String? reason;
     if (decision == 'Rejected') {
       reason = await askReason(context,
@@ -178,10 +190,17 @@ class _AttendanceRecordDetailState extends State<AttendanceRecordDetail> {
       context,
       () => AcademicService.put(
           '/api/Attendance/student/attendance/${widget.kind.toLowerCase()}/${widget.attendanceId}/verify',
-          {'decision': decision, 'reason': reason}),
+          {
+            'decision': decision,
+            'reason': reason,
+            if (satisfied != null) 'satisfied': satisfied,
+          }),
     );
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() {
+      _busy = false;
+      _decided++;
+    });
     _page.currentState?.reload();
   }
 
@@ -235,6 +254,7 @@ class _AttendanceRecordDetailState extends State<AttendanceRecordDetail> {
                 AttendanceNote('Submitted: ${_stamp(record['submittedDate'])}'),
               if (record['verifiedDate'] != null)
                 AttendanceNote('Verified: ${_stamp(record['verifiedDate'])}'),
+              TimingLine(record),
               if (record['remarks'] != null)
                 AttendanceNote('Tutor remarks: ${record['remarks']}'),
               if (record['rejectionReason'] != null)
@@ -244,16 +264,23 @@ class _AttendanceRecordDetailState extends State<AttendanceRecordDetail> {
             if (widget.role == AttendanceRole.student &&
                 record['canVerify'] == true) ...[
               const AttendanceSection('This submission is waiting for you'),
+              if (needsSatisfaction(record))
+                SatisfiedQuestion(
+                  value: _satisfied,
+                  onChanged: (value) => setState(() => _satisfied = value),
+                ),
               AttendanceButton(
                   title: 'Accept attendance',
                   busy: _busy,
-                  onPressed: () => _decide('Accepted')),
+                  onPressed: () => _decide('Accepted', record)),
               AttendanceButton(
                   title: 'Reject attendance',
                   outlined: true,
                   danger: true,
-                  onPressed: _busy ? null : () => _decide('Rejected')),
+                  onPressed: _busy ? null : () => _decide('Rejected', record)),
             ],
+            if (widget.role == AttendanceRole.student)
+              FeeChoices(refreshKey: _decided),
             if (verification == 'Pending' &&
                 widget.role != AttendanceRole.student)
               const AttendanceNote(

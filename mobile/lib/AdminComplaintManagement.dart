@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
 import 'package:house_of_tutor/services/format_slot.dart';
 
 class AdminComplaintManagement extends StatefulWidget {
@@ -595,6 +596,11 @@ class _AdminComplaintDetailsScreenState
       );
       return;
     }
+
+    final confirmed = await scheduleConfirm(context, 'Save complaint review?',
+        'Update case #${widget.complaintId} to ${selectedStatus == 'UnderReview' ? 'Under Review' : selectedStatus}?',
+        confirm: 'Save review');
+    if (!confirmed || !mounted) return;
 
     setState(() => saving = true);
 

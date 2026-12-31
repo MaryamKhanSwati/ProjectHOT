@@ -1,4 +1,5 @@
 
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -288,7 +289,7 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
 
     if (location == null) {
       _showMessage(
-        'Please select your location on the map and press Save Location.',
+        'Please select your location on the map and press Confirm Location.',
       );
 
       return null;
@@ -311,6 +312,8 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
   // =====================================================
   // REGISTER STUDENT
   // =====================================================
+
+  String? _photoPath;
 
   Future<void> _handleSignup() async {
 
@@ -458,6 +461,19 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
 
       // Register does not store coordinates; update-location does, using
       // the short-lived token that register returns.
+      // The photo is optional, so a failed upload never stops registration.
+      if (_photoPath != null) {
+        try {
+          await uploadPhoto(_photoPath!,
+              signupToken: decoded['locationToken']?.toString());
+        } catch (e) {
+          if (!mounted) return;
+          _showMessage('Photo not saved. ${'$e'.replaceFirst('Exception: ', '')} '
+              'You can add it later on your profile.');
+          await Future.delayed(const Duration(seconds: 2));
+        }
+      }
+
       final saved = await ApiClient.post(
         '/api/Auth/update-location',
         {
@@ -793,11 +809,10 @@ class _StudentSignupScreenState extends State<StudentSignupScreen> {
               ),
 
               const SizedBox(height: 20),
-
-              // =====================================================
-              // MAIN FORM CARD
-              // =====================================================
-
+              SignupPhoto(
+                path: _photoPath,
+                onChanged: (path) => setState(() => _photoPath = path),
+              ),
               Container(
                 padding: const EdgeInsets.all(20),
 

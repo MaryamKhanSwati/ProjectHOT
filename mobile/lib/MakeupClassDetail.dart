@@ -169,6 +169,8 @@ class _MakeupClassDetailState extends State<MakeupClassDetail> {
               value: _tutorStatus ?? item.tutorStatus,
               onChanged: (value) => setState(() => _tutorStatus = value),
             ),
+          if (!_isTutor && item.status == 'Completed')
+            AttendanceNote('Tutor: ${item.tutorStatus}'),
           AttendanceSection(_isTutor ? 'Students' : 'Attendance'),
           if (students.isEmpty)
             const AttendanceEmpty('No students are required to attend.'),

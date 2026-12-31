@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
+import 'package:house_of_tutor/services/limits.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,6 +17,12 @@ class TutorSignupScreen extends StatefulWidget {
 }
 
 class _TutorSignupScreenState extends State<TutorSignupScreen> {
+  @override
+  void initState() {
+    super.initState();
+    loadLimits();
+  }
+
   // =====================================================
   // CONTROLLERS
   // =====================================================
@@ -250,6 +258,10 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
         _showMessage('Radius must be a whole number greater than 0.');
         return false;
       }
+      if (radius > limitOf('maxRadiusKm')) {
+        _showMessage('Radius cannot exceed ${limitOf('maxRadiusKm')} KM.');
+        return false;
+      }
 
       // EXTENDED TEACHING RADIUS (optional, Visiting only)
       // The backend repeats every check below, server-side.
@@ -313,6 +325,8 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
   // =====================================================
   // HANDLE SIGNUP
   // =====================================================
+
+  String? _photoPath;
 
   Future<void> _handleSignup() async {
     if (isLoading) return;
@@ -438,6 +452,19 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
 
       // Register does not store coordinates; update-location does, using
       // the short-lived token that register returns.
+      // The photo is optional, so a failed upload never stops registration.
+      if (_photoPath != null) {
+        try {
+          await uploadPhoto(_photoPath!,
+              signupToken: decoded['locationToken']?.toString());
+        } catch (e) {
+          if (!mounted) return;
+          _showMessage('Photo not saved. ${'$e'.replaceFirst('Exception: ', '')} '
+              'You can add it later on your profile.');
+          await Future.delayed(const Duration(seconds: 2));
+        }
+      }
+
       if (_teachingMode == 'Visiting' && selectedLocation != null) {
         final saved = await ApiClient.post(
           '/api/Auth/update-location',
@@ -690,8 +717,10 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
               ),
 
               const SizedBox(height: 20),
-
-              // MAIN CARD
+              SignupPhoto(
+                path: _photoPath,
+                onChanged: (path) => setState(() => _photoPath = path),
+              ),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -881,10 +910,10 @@ class _TutorSignupScreenState extends State<TutorSignupScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        subtitle: const Text(
+                        subtitle: Text(
                           'Students outside your normal radius but within '
                           'your extended radius can find you through Urgent '
-                          'Tutor Search. You agree to charge DOUBLE your '
+                          'Tutor Search. You agree to charge $extendedFeeWords your '
                           'normal teaching fee for them. Within your normal '
                           'radius the normal fee always applies.',
                           style: TextStyle(fontSize: 12),

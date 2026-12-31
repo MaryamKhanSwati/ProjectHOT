@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'package:flutter/material.dart';
 
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
@@ -228,15 +229,17 @@ class _StudentFavouriteTutorsState extends State<StudentFavouriteTutors> {
                         color: Colors.teal.shade50,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Center(
-                        child: Text(
-                          _initials(name).isEmpty
-                              ? 'T'
-                              : _initials(name),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: primaryColor,
+                      child: TutorPhoto(
+                        url: favourite['profile_picture_url'],
+                        size: 52,
+                        fallback: Center(
+                          child: Text(
+                            _initials(name).isEmpty ? 'T' : _initials(name),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: primaryColor,
+                            ),
                           ),
                         ),
                       ),

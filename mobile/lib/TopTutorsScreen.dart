@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'package:house_of_tutor/FeedbackReplies.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
@@ -291,12 +292,16 @@ class _TopTutorsScreenState extends State<TopTutorsScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              CircleAvatar(
-                radius: 42,
+              TutorPhoto(
+                url: tutor['profile_picture_url'],
+                size: 84,
+                fallback: CircleAvatar(
+                  radius: 42,
                 backgroundColor: const Color(0xFFE8F5F2),
                 child: Text(
                   _initial(_value(tutor, ['tutor_name', 'TutorName'], 'T')),
                   style: const TextStyle(color: _teal, fontSize: 25, fontWeight: FontWeight.bold),
+                ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -424,10 +429,14 @@ class _TopTutorsScreenState extends State<TopTutorsScreen> {
                 child: Text('#${_value(tutor, ['rank', 'Rank'], index + 1)}', style: const TextStyle(color: _teal, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(width: 11),
-              CircleAvatar(
-                radius: 29,
+              TutorPhoto(
+                url: tutor['profile_picture_url'],
+                size: 58,
+                fallback: CircleAvatar(
+                  radius: 29,
                 backgroundColor: const Color(0xFFE8F5F2),
                 child: Text(name.trim().isEmpty ? 'T' : name.trim()[0].toUpperCase(), style: const TextStyle(color: _teal, fontSize: 19, fontWeight: FontWeight.bold)),
+                ),
               ),
               const SizedBox(width: 11),
               Expanded(

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/PlanLabels.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/StudentHome.dart';
 import 'package:house_of_tutor/StudentAddCourses.dart';
@@ -471,6 +472,14 @@ class _StudentCoursesState extends State<StudentCourses> {
                     ),
 
                     const SizedBox(height: 2),
+
+                    Text(
+                      '${planLabel(course['selected_classes_per_week'])} (weeks x classes per week)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
 
                     Text(
                       'Active Course',

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/PeriodGroups.dart';
 import 'package:house_of_tutor/FeedbackReplies.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart' show rows;
@@ -54,25 +55,19 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
         course: '${t['courseName']}\nTopic: ${t['topicName']}',
         color: attendancePrimary,
         commentRequired: true,
+        // An error is left to the dialog, which stays open and shows it.
         onSubmit: (rating, comment) async {
-          try {
-            final result =
-                await AcademicService.post('/api/Feedback/topics', {
-              'classKind': t['classKind'],
-              'classId': t['classId'],
-              'topicId': t['topicId'],
-              'studentId': t['studentId'],
-              'rating': rating,
-              'comment': comment.trim(),
-            });
-            if (mounted) {
-              showAttendanceMessage(context,
-                  '${result is Map ? result['message'] : 'Feedback saved.'}');
-            }
-          } catch (error) {
-            if (mounted) {
-              showAttendanceMessage(context, '$error', error: true);
-            }
+          final result = await AcademicService.post('/api/Feedback/topics', {
+            'classKind': t['classKind'],
+            'classId': t['classId'],
+            'topicId': t['topicId'],
+            'studentId': t['studentId'],
+            'rating': rating,
+            'comment': comment.trim(),
+          });
+          if (mounted) {
+            showAttendanceMessage(context,
+                '${result is Map ? result['message'] : 'Feedback saved.'}');
           }
         },
       ),
@@ -91,15 +86,9 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
         color: attendancePrimary,
         commentRequired: true,
         onSubmit: (rating, comment) async {
-          try {
-            await FeedbackService.submit(target, rating, comment);
-            if (mounted) {
-              showAttendanceMessage(context, 'Feedback submitted successfully');
-            }
-          } catch (error) {
-            if (mounted) {
-              showAttendanceMessage(context, '$error', error: true);
-            }
+          await FeedbackService.submit(target, rating, comment);
+          if (mounted) {
+            showAttendanceMessage(context, 'Feedback submitted successfully');
           }
         },
       ),
@@ -126,10 +115,26 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
           ...switch (_tab) {
             _received => data.received.isEmpty
                 ? const [AttendanceEmpty('No feedback received yet.')]
-                : [for (final f in data.received) _EntryCard(f, given: false)],
+                : [
+                    PeriodGroups<FeedbackEntry>(
+                      key: const ValueKey('received'),
+                      items: data.received,
+                      dateOf: (f) => f.date?.toLocal(),
+                      ratingOf: (f) => f.rating,
+                      render: (f) => _EntryCard(f, given: false),
+                    )
+                  ],
             _given => data.given.isEmpty
                 ? const [AttendanceEmpty('You have not given any feedback yet.')]
-                : [for (final f in data.given) _EntryCard(f, given: true)],
+                : [
+                    PeriodGroups<FeedbackEntry>(
+                      key: const ValueKey('given'),
+                      items: data.given,
+                      dateOf: (f) => f.date?.toLocal(),
+                      ratingOf: (f) => f.rating,
+                      render: (f) => _EntryCard(f, given: true),
+                    )
+                  ],
             _topicsTab => _topicList(),
             _ => data.pending.isEmpty
                 ? const [AttendanceEmpty('Nothing to rate right now.')]
@@ -159,7 +164,16 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
             'No covered topics yet. A topic appears here after your tutor records it for a class you both attended.')
       ];
     }
-    return [for (final t in _topics) _topicCard(t)];
+    return [
+      PeriodGroups<Map<String, dynamic>>(
+        items: _topics,
+        dateOf: (t) => t['classDate'],
+        ratingOf: (t) => t['theirs'] is Map ? t['theirs']['rating'] : null,
+        noun: 'topics',
+        averageLabel: 'average received',
+        render: _topicCard,
+      )
+    ];
   }
 
   Widget _topicCard(Map<String, dynamic> t) {

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/PeriodGroups.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/FeatureWidgets.dart';
 import 'package:house_of_tutor/RefWidgets.dart';
@@ -210,6 +211,15 @@ class ClassFeedbackDetail extends StatelessWidget {
 // ====================================================================
 
 /// Feedback history with the changes per subject.
+// Understanding levels on a 5 point scale, for the weekly and monthly averages.
+const Map<String, int> _scores = {
+  'Excellent': 5,
+  'Good': 4,
+  'Average': 3,
+  'Needs Improvement': 2,
+  'Poor': 1,
+};
+
 class ClassFeedbackHistory extends StatelessWidget {
   const ClassFeedbackHistory(
       {super.key, this.role = 'student', this.studentId});
@@ -250,7 +260,13 @@ class ClassFeedbackHistory extends StatelessWidget {
                       'Repeated weak areas: ${maps(s['recurringWeakAreas']).map((w) => '${w['topicName']} (${w['times']} times)').join(', ')}'),
               ]),
             const AttendanceSection('All feedback'),
-            for (final item in items) _FeedbackCard(item),
+            PeriodGroups<Map<String, dynamic>>(
+              items: items,
+              dateOf: (item) => item['classDate'],
+              ratingOf: (item) => _scores[item['understanding']],
+              averageLabel: 'average understanding',
+              render: _FeedbackCard.new,
+            ),
           ];
         },
       );

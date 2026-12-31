@@ -1,3 +1,6 @@
+import 'package:house_of_tutor/PlanLabels.dart';
+import 'package:house_of_tutor/StudentFindTutor.dart' show PlanSlotBanner;
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/TopicStudyBooking.dart';
 import 'package:house_of_tutor/Recommendations.dart';
@@ -423,7 +426,27 @@ class _StudentFindTutorNonVisitingState
       final String name = _value(tutor['tutor_name']).toLowerCase();
       final String institute = _value(tutor['institute']).toLowerCase();
 
-      final searchMatch = name.contains(query) || institute.contains(query);
+      // Search also covers qualification, previous teachers and languages.
+      final teachers = tutor['previous_teachers'];
+      final languages = tutor['programming_languages'];
+      final searchMatch = [
+        name,
+        institute,
+        tutor['qualification'],
+        if (teachers is List)
+          for (final t in teachers)
+            if (t is Map)
+              for (final key in const [
+                'teacher_name',
+                'institute',
+                'study_year',
+                'description'
+              ])
+                t[key],
+        if (languages is List)
+          for (final l in languages)
+            if (l is Map) l['language_name'],
+      ].any((v) => '${v ?? ''}'.toLowerCase().contains(query));
       double n(dynamic v) => v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0;
       final rating = n(tutor['average_rating'] ?? tutor['averageRating']), fee = n(tutor['hourly_rate'] ?? tutor['hourlyRate'] ?? tutor['hourly_fee']);
       final bool feeMatches;
@@ -432,9 +455,9 @@ class _StudentFindTutorNonVisitingState
       } else if (minFee != null && maxFee != null) {
         feeMatches = fee >= minFee! && fee <= maxFee!;
       } else if (minFee != null) {
-        feeMatches = (fee - minFee!).abs() < 0.01;
+        feeMatches = fee >= minFee!;
       } else {
-        feeMatches = (fee - maxFee!).abs() < 0.01;
+        feeMatches = fee <= maxFee!;
       }
       final experience = n(tutor['experience'] ?? tutor['Experience']);
       final qualification = _value(tutor['qualification'] ?? tutor['Qualification']).toLowerCase();
@@ -446,7 +469,7 @@ class _StudentFindTutorNonVisitingState
           : double.tryParse(rawDistance?.toString() ?? '');
       return searchMatch && (minRating == null || rating >= minRating!) &&
           feeMatches &&
-          (minExperience == null || experience == minExperience!.toDouble()) &&
+          (minExperience == null || experience >= minExperience!) &&
           (maxDistance == null || (distanceValue != null && distanceValue <= maxDistance!)) &&
           (qualificationFilter.isEmpty || qualification.contains(qualificationFilter.toLowerCase())) && (!labOnly || labDone);
     }).toList();
@@ -1117,7 +1140,7 @@ class _StudentFindTutorNonVisitingState
                         ),
                         child: Text(
                           enrolledPlanType.isNotEmpty
-                              ? '$enrolledPlanType plan — needs exactly '
+                              ? '${planLabel(requiredSlotsPerWeek)} — needs exactly '
                                     '$requiredSlotsPerWeek slot(s) per '
                                     'week for every tutor. The plan is '
                                     'fixed by your enrollment and can '
@@ -1605,7 +1628,6 @@ class _StudentFindTutorNonVisitingState
     List<String> ltLines,
     int selectedCount,
   ) {
-    final String planType = _value(result['plan_type'], 'Normal');
 
     final String originalWeeks =
         _value(result['original_duration_weeks'], '-');
@@ -1671,7 +1693,7 @@ class _StudentFindTutorNonVisitingState
 
                 _successRow('Selected tutors', totalTutors),
 
-                _successRow('Plan type', planType),
+                _successRow('Plan type', planLabel(result['requested_classes_per_week'])),
 
                 _successRow(
                   'Original course',
@@ -1858,6 +1880,10 @@ class _StudentFindTutorNonVisitingState
                             RecommendedBanner(
                                 tutorId: widget.recommendedTutorId!,
                                 tutors: tutorsList),
+                          if (requiredSlotsPerWeek > 0) ...[
+                            PlanSlotBanner(requiredSlots: requiredSlotsPerWeek),
+                            const SizedBox(height: 10),
+                          ],
                           _buildSearchField(),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(onPressed: _showAdvancedFilters, icon: const Icon(Icons.tune), label: const Text('Advanced filters')),
@@ -2026,7 +2052,7 @@ class _StudentFindTutorNonVisitingState
             Icons.search,
             color: primaryColor,
           ),
-          hintText: 'Search tutor by name or institute...',
+          hintText: 'Search tutor, previous tutor, institute...',
           hintStyle: TextStyle(
             fontSize: 13,
             color: Colors.grey.shade500,
@@ -2332,13 +2358,17 @@ class _StudentFindTutorNonVisitingState
                   color: const Color(0xffE8F5F2),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Center(
-                  child: Text(
-                    _getInitials(name),
-                    style: const TextStyle(
-                      color: primaryColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 17,
+                child: TutorPhoto(
+                  url: tutor['profile_picture_url'],
+                  size: 50,
+                  fallback: Center(
+                    child: Text(
+                      _getInitials(name),
+                      style: const TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 17,
+                      ),
                     ),
                   ),
                 ),

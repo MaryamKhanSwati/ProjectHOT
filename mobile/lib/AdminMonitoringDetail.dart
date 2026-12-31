@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/AdminPerformance.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AdminApprovedTutor.dart';
@@ -94,11 +95,19 @@ class _AdminMonitoringDetailState extends State<AdminMonitoringDetail> {
         load: () => getObject('/api/Admin/monitoring/$_id'),
         builder: (context, item) => [
           AttendanceTabs(
-            options: const ['Case', 'Activity', 'Feedback', 'History'],
+            options: const [
+              'Case',
+              'Performance',
+              'Activity',
+              'Feedback',
+              'History'
+            ],
             value: _view,
             onChanged: (value) => setState(() => _view = value),
           ),
           if (_view == 'Case') ..._case(item),
+          if (_view == 'Performance')
+            PerformanceView(tutorId: item['tutorId'] as int),
           if (_view == 'Activity')
             _ActivityView(key: const ValueKey('activity'), monitoringId: _id),
           if (_view == 'Feedback')

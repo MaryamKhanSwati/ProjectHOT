@@ -1486,6 +1486,7 @@ class _TutorMyStudentsState extends State<TutorMyStudents> {
         commentRequired: true,
         onSubmit: (rating, comment) async {
           submitted = true;
+          error = null;
 
           try {
             final response = await ApiClient.post(
@@ -1504,6 +1505,9 @@ class _TutorMyStudentsState extends State<TutorMyStudents> {
           } catch (e) {
             error = "Unable to submit feedback.\n$e";
           }
+
+          // Throwing keeps the dialog open, so the typed comment is not lost.
+          if (error != null) throw Exception(error);
         },
       ),
     );

@@ -765,6 +765,18 @@ class _ParentChildDetailState extends State<ParentChildDetail> {
   // TIMETABLE CARD
   // ============================================================
 
+  String _scheduleDate(String key) {
+    final first = scheduleList.isEmpty ? null : scheduleList.first;
+    final date =
+        DateTime.tryParse('${first is Map ? first[key] ?? '' : ''}');
+    if (date == null) return 'N/A';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
   Widget _buildTimetableCard() {
     return Container(
       width: double.infinity,
@@ -854,6 +866,14 @@ class _ParentChildDetailState extends State<ParentChildDetail> {
           ),
 
           const SizedBox(height: 8),
+
+          if (!isLoading && scheduleList.isNotEmpty) ...[
+            Text(
+              'Start: ${_scheduleDate('startDate')}    End: ${_scheduleDate('endDate')}',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 6),
+          ],
 
           // BODY
           Expanded(

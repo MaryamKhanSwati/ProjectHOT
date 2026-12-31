@@ -1,3 +1,6 @@
+import 'package:house_of_tutor/services/limits.dart';
+import 'package:house_of_tutor/PlanLabels.dart';
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/TopicStudyBooking.dart';
@@ -16,6 +19,52 @@ import 'package:house_of_tutor/services/format_slot.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/compare_selection_store.dart';
 import 'package:latlong2/latlong.dart';
+
+/// Banner above the tutor list: the enrolled plan and how many slots to pick.
+class PlanSlotBanner extends StatelessWidget {
+  const PlanSlotBanner({super.key, required this.requiredSlots});
+
+  final int requiredSlots;
+
+  @override
+  Widget build(BuildContext context) {
+    final slots = 'slot${requiredSlots > 1 ? 's' : ''}';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F5F2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC9E7E0)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: Color(0xFF1E8E7E)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${planLabel(requiredSlots)} · select $requiredSlots $slots per tutor',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Only tutors with at least $requiredSlots common free weekly '
+                  '$slots are shown. Tap $requiredSlots common $slots on a tutor '
+                  'card to build the weekly schedule, then send the request.',
+                  style: const TextStyle(fontSize: 12, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class StudentFindTutor extends StatefulWidget {
   final int courseId;
@@ -123,6 +172,7 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
   @override
   void initState() {
     super.initState();
+    loadLimits();
     CompareSelectionStore.instance.setLevel(selectedLevel);
     activeUserLat = widget.userLat;
     activeUserLng = widget.userLng;
@@ -534,7 +584,7 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
       }
     }
 
-    return 'Urgent Tutor / Double Fee';
+    return 'Urgent Tutor / Extended Radius Fee';
   }
 
   /// Effective hourly fee for THIS student (already doubled by the
@@ -920,7 +970,24 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
       final name = _getTutorName(tutor).toLowerCase();
       final institute = _getInstitute(tutor).toLowerCase();
 
-      final searchMatch = name.contains(query) || institute.contains(query);
+      // Search also covers grade, previous teachers and languages.
+      final searchMatch = [
+        name,
+        institute,
+        tutor is Map ? tutor['grade'] : null,
+        for (final t in _getPreviousTeachers(tutor))
+          if (t is Map)
+            for (final key in const [
+              'teacher_name',
+              'institute',
+              'course_id',
+              'study_year',
+              'description'
+            ])
+              t[key],
+        for (final l in _getProgrammingLanguages(tutor))
+          if (l is Map) l['language_name'],
+      ].any((v) => '${v ?? ''}'.toLowerCase().contains(query));
       double number(dynamic value) => value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
       final rating = number(tutor is Map ? (tutor['average_rating'] ?? tutor['averageRating']) : null);
       final fee = number(tutor is Map ? (tutor['hourly_rate'] ?? tutor['hourlyRate'] ?? tutor['hourly_fee']) : null);
@@ -930,9 +997,9 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
       } else if (minFee != null && maxFee != null) {
         feeMatches = fee >= minFee! && fee <= maxFee!;
       } else if (minFee != null) {
-        feeMatches = (fee - minFee!).abs() < 0.01;
+        feeMatches = fee >= minFee!;
       } else {
-        feeMatches = (fee - maxFee!).abs() < 0.01;
+        feeMatches = fee <= maxFee!;
       }
       final experience = number(tutor is Map ? (tutor['experience'] ?? tutor['Experience']) : null);
       final qualification = (tutor is Map ? (tutor['qualification'] ?? tutor['Qualification']) : null)?.toString().toLowerCase() ?? '';
@@ -942,7 +1009,7 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
       return searchMatch &&
           (minRating == null || rating >= minRating!) &&
           feeMatches &&
-          (minExperience == null || experience == minExperience!.toDouble()) &&
+          (minExperience == null || experience >= minExperience!) &&
           (maxDistance == null || (distanceKm != null && distanceKm <= maxDistance!)) &&
           (qualificationFilter.isEmpty || qualification.contains(qualificationFilter.toLowerCase())) &&
           (!labOnly || labDone);
@@ -1363,12 +1430,12 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
 
                 if (urgentTutorsCount is num && urgentTutorsCount > 0)
                   _successDetail(
-                    'Urgent Tutor / Double Fee',
+                    'Urgent Tutor / Extended Radius Fee',
                     '$urgentTutorsCount tutor(s) teach you through their '
-                        'extended radius — double hourly fee confirmed by server',
+                        'extended radius — extended radius fee confirmed by server',
                   ),
 
-                _successDetail('Course Plan', '$plan'),
+                _successDetail('Course Plan', requestedClasses != null ? planLabel(requestedClasses) : '$plan'),
 
                 if (originalWeeks != null)
                   _successDetail(
@@ -1571,7 +1638,7 @@ void _showBookingDialog() {
                       final bool isUrgentTutor =
                           _isUrgentMatch(tutorData);
                       final String feeNote = isUrgentTutor
-                          ? '\nUrgent Tutor / Double Fee — '
+                          ? '\nUrgent Tutor / Extended Radius Fee — '
                               '${_formatMoney(_getEffectiveHourlyAmount(tutorData))} / hour '
                               '(normal fee ${_formatMoney(_getNormalHourlyAmount(tutorData))} / hour)'
                           : '';
@@ -1588,11 +1655,11 @@ void _showBookingDialog() {
                     if (_selectedUrgentTutorCount() > 0) ...[
                       const SizedBox(height: 12),
                       _informationBox(
-                        'Urgent Tutor / Double Fee',
+                        'Urgent Tutor / Extended Radius Fee',
                         'One or more selected tutors will teach you through '
                             'their extended teaching radius because your '
                             'location is outside their normal radius. Their '
-                            'fee is double the normal hourly fee. The exact '
+                            'fee is $extendedFeeWords the normal hourly fee. The exact '
                             'fee is calculated and confirmed by the server.',
                         Colors.deepOrange,
                       ),
@@ -1606,7 +1673,7 @@ void _showBookingDialog() {
 
                     _informationBox(
                       enrolledPlanType.isNotEmpty
-                          ? '$enrolledPlanType Plan'
+                          ? planLabel(requiredSlotsPerWeek)
                           : 'Your Course Plan',
                       requiredSlotsPerWeek > 0
                           ? 'This plan needs exactly '
@@ -2068,7 +2135,7 @@ void _showBookingDialog() {
                 TextField(
                   controller: searchController,
                   decoration: InputDecoration(
-                    hintText: 'Search tutor by name or institute...',
+                    hintText: 'Search tutor, teacher, institute...',
                     prefixIcon: const Icon(
                       Icons.search,
                       color: primaryColor,
@@ -2172,6 +2239,11 @@ void _showBookingDialog() {
                 ),
                 const SizedBox(height: 11),
 
+                if (requiredSlotsPerWeek > 0) ...[
+                  PlanSlotBanner(requiredSlots: requiredSlotsPerWeek),
+                  const SizedBox(height: 11),
+                ],
+
                 if (widget.recommendedTutorId != null)
                   RecommendedBanner(
                       tutorId: widget.recommendedTutorId!, tutors: tutorsList),
@@ -2252,7 +2324,7 @@ void _showBookingDialog() {
                             child: Text(
                               '#$position  ${_getTutorNameById(tutorId)} | '
                               '$slotsText'
-                              '${isUrgentSelected ? '  • Urgent Tutor / Double Fee' : ''}',
+                              '${isUrgentSelected ? '  • Urgent Tutor / Extended Radius Fee' : ''}',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isUrgentSelected
@@ -2460,7 +2532,7 @@ void _showBookingDialog() {
                 Text(
                   urgentSearch
                       ? 'ON — includes tutors up to their extended radius. '
-                          'Outside the normal radius the double fee applies.'
+                          'Outside the normal radius the extended radius fee applies.'
                       : 'OFF — tutors whose normal radius covers you, '
                           'at normal fee.',
                   style: const TextStyle(
@@ -2710,13 +2782,17 @@ void _showBookingDialog() {
                   color: Colors.teal.shade50,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Center(
-                  child: Text(
-                    initials.isEmpty ? 'T' : initials,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: primaryColor,
+                child: TutorPhoto(
+                  url: tutor['profile_picture_url'],
+                  size: 52,
+                  fallback: Center(
+                    child: Text(
+                      initials.isEmpty ? 'T' : initials,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: primaryColor,
+                      ),
                     ),
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/AdminSettings.dart';
 import 'package:house_of_tutor/AdminSupport.dart';
 import 'package:house_of_tutor/AdminPasswordResets.dart';
 import 'package:flutter/material.dart';
@@ -185,7 +186,7 @@ class AdminDrawer extends StatelessWidget {
           _buildDrawerItem(
             context,
             icon: Icons.insights,
-            title: "Academics",
+            title: "Academic Performance",
             page: const AdminAcademics(),
             color: Colors.indigo,
           ),
@@ -224,7 +225,7 @@ class AdminDrawer extends StatelessWidget {
           _buildDrawerItem(
             context,
             icon: Icons.pages,
-            title: "Course Transcript",
+            title: "Tutor Courses Verification",
             page: const AdminTutorCourseVerification(),
             color: Colors.red,
           ),
@@ -254,7 +255,7 @@ class AdminDrawer extends StatelessWidget {
           _buildDrawerItem(
             context,
             icon: Icons.person_outline,
-            title: "Compalint System",
+            title: "Complaints",
             page: const AdminComplaintManagement(),
             color: Colors.green,
           ),
@@ -275,7 +276,7 @@ class AdminDrawer extends StatelessWidget {
           _buildDrawerItem(
             context,
             icon: Icons.swap_horiz_rounded,
-            title: "Tutor Replacements",
+            title: "Tutor Replacement",
             page: const AdminTutorReplacementScreen(),
             color: Colors.teal,
           ),
@@ -294,6 +295,14 @@ class AdminDrawer extends StatelessWidget {
             title: "Help Center",
             page: const AdminSupport(),
             color: Colors.blueGrey,
+          ),
+
+          _buildDrawerItem(
+            context,
+            icon: Icons.settings,
+            title: "Settings",
+            page: const AdminSettings(),
+            color: Colors.teal,
           ),
 
           // // ====================================================
@@ -1181,7 +1190,7 @@ class AdminDrawer extends StatelessWidget {
 //           _buildDrawerItem(
 //             context,
 //             icon: Icons.pages,
-//             title: "Course Transcript",
+//             title: "Tutor Courses Verification",
 //             page: const AdminTutorCourseVerification(),
 //             color: Colors.red,
 //           ),
@@ -1211,7 +1220,7 @@ class AdminDrawer extends StatelessWidget {
 //           _buildDrawerItem(
 //             context,
 //             icon: Icons.person_outline,
-//             title: "Compalint System",
+//             title: "Complaints",
 //             page: const AdminComplaintManagement(),
 //             color: Colors.green,
 //           ),
@@ -1623,7 +1632,7 @@ class AdminDrawer extends StatelessWidget {
 // //           _buildDrawerItem(
 // //             context,
 // //             icon: Icons.pages,
-// //             title: "Course Transcript",
+// //             title: "Tutor Courses Verification",
 // //             page: const AdminTutorCourseVerification(),
 // //             color: Colors.red,
 // //           ),
@@ -1644,7 +1653,7 @@ class AdminDrawer extends StatelessWidget {
 // //           _buildDrawerItem(
 // //             context,
 // //             icon: Icons.person_outline,
-// //             title: "Compalint System",
+// //             title: "Complaints",
 // //             page: const AdminComplaintManagement(),
 // //             color: Colors.green,
 // //           ),

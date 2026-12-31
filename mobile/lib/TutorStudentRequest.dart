@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/PlanLabels.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
 import 'package:house_of_tutor/TutorTopicRequests.dart';
 import 'dart:convert';
 
@@ -635,7 +637,7 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  planType,
+                  planLabel(requestedClasses),
                   style: TextStyle(
                     color: accelerated
                         ? Colors.deepOrange.shade800
@@ -726,6 +728,25 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
               label: "Plan Status",
               value: planStatus,
             ),
+
+            const SizedBox(height: 9),
+
+            _detailRow(
+              icon: Icons.schedule,
+              label: "Class Duration",
+              value: getInt(req["class_duration_minutes"]) > 0
+                  ? "${getInt(req["class_duration_minutes"])} minutes"
+                  : "Not configured",
+            ),
+
+            if (getString(req["tutor_remarks"], "").isNotEmpty) ...[
+              const SizedBox(height: 9),
+              _detailRow(
+                icon: Icons.notes,
+                label: "Tutor Remarks",
+                value: getString(req["tutor_remarks"]),
+              ),
+            ],
           ] else ...[
             _detailRow(
               icon: Icons.timelapse,
@@ -1264,7 +1285,13 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
                   ),
                   onPressed: processingRequestId != null
                       ? null
-                      : () => acceptRequest(requestId),
+                      : () async {
+                          if (await scheduleConfirm(context, 'Accept Request',
+                              'Are you sure you want to accept this student request?',
+                              confirm: 'Accept')) {
+                            acceptRequest(requestId);
+                          }
+                        },
                   child: isProcessing
                       ? const SizedBox(
                           height: 18,
@@ -1317,7 +1344,13 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
                   ),
                   onPressed: processingRequestId != null
                       ? null
-                      : () => rejectRequest(requestId),
+                      : () async {
+                          if (await scheduleConfirm(context, 'Decline Request',
+                              'Are you sure you want to decline this student request?',
+                              confirm: 'Decline', danger: true)) {
+                            rejectRequest(requestId);
+                          }
+                        },
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

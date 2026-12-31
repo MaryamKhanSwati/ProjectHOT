@@ -45,6 +45,21 @@ class _StudentHistoryState extends State<StudentHistory> {
     }
   }
 
+  ({Color color, IconData icon}) _statusStyle(String status) {
+    return switch (status.toLowerCase()) {
+      'complete' ||
+      'completed' =>
+        (color: Colors.green.shade700, icon: Icons.check_circle),
+      'pending' ||
+      'requested' =>
+        (color: Colors.orange.shade800, icon: Icons.schedule),
+      'cancelled' ||
+      'rejected' =>
+        (color: Colors.red.shade700, icon: Icons.cancel),
+      _ => (color: Colors.black54, icon: Icons.info),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -110,6 +125,9 @@ class _StudentHistoryState extends State<StudentHistory> {
                                   String dayStr = item['day'] != null ? " (${item['day']})" : '';
                                   String timeStr = item['time'] ?? '';
                                   String requestType = item['request_type'] ?? 'Session';
+                                  final String status =
+                                      item['status']?.toString() ?? 'Unknown';
+                                  final badge = _statusStyle(status);
 
                                   return Container(
                                     margin: const EdgeInsets.only(bottom: 16),
@@ -172,17 +190,17 @@ class _StudentHistoryState extends State<StudentHistory> {
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                               decoration: BoxDecoration(
-                                                color: Colors.grey.shade100,
+                                                color: badge.color.withValues(alpha: 0.1),
                                                 borderRadius: BorderRadius.circular(20),
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
-                                                children: const [
-                                                  Icon(Icons.info, size: 12, color: Colors.black54),
-                                                  SizedBox(width: 4),
+                                                children: [
+                                                  Icon(badge.icon, size: 12, color: badge.color),
+                                                  const SizedBox(width: 4),
                                                   Text(
-                                                    "Complete",
-                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black87),
+                                                    status,
+                                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: badge.color),
                                                   ),
                                                 ],
                                               ),

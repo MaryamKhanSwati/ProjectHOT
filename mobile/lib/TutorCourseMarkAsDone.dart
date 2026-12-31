@@ -294,7 +294,7 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'Select the final grade',
+                                  'Select the final grade (optional)',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: mutedColor,
@@ -346,7 +346,7 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
                       const SizedBox(height: 20),
 
                       const Text(
-                        'FINAL GRADE',
+                        'FINAL GRADE (OPTIONAL)',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -374,7 +374,8 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: () {
                                   setDialogState(() {
-                                    selectedGrade = value;
+                                    // Tap the chosen grade again to clear it.
+                                    selectedGrade = isSelected ? null : value;
                                   });
                                 },
                                 child: AnimatedContainer(
@@ -471,14 +472,13 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
                           Expanded(
                             flex: 2,
                             child: ElevatedButton(
-                              onPressed: selectedGrade == null
-                                  ? null
-                                  : () {
-                                      Navigator.pop(
-                                        dialogContext,
-                                        selectedGrade,
-                                      );
-                                    },
+                              // An empty text means "finalize without a grade".
+                              onPressed: () {
+                                Navigator.pop(
+                                  dialogContext,
+                                  selectedGrade ?? '',
+                                );
+                              },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: primaryColor,
                                 foregroundColor: Colors.white,
@@ -549,7 +549,7 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
 
     final String cleanGrade = grade.trim().toUpperCase();
 
-    if (!gradeOptions.contains(cleanGrade)) {
+    if (cleanGrade.isNotEmpty && !gradeOptions.contains(cleanGrade)) {
       _showMessage(
         "Please select a valid grade (A, B, C, D or F).",
         isError: true,
@@ -568,7 +568,7 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
       final requestBody = {
         "studentId": studentId,
         "courseId": courseId,
-        "grade": cleanGrade,
+        if (cleanGrade.isNotEmpty) "grade": cleanGrade,
       };
 
       debugPrint("MARK COURSE DONE REQUEST: $requestBody");
@@ -766,7 +766,7 @@ class _TutorCourseMarkAsDoneState extends State<TutorCourseMarkAsDone> {
                     ),
                     child: Column(
                       children: [
-                        _resultRow('Final Grade', grade),
+                        _resultRow('Final Grade', grade.isEmpty ? 'Not given' : grade),
                         const Divider(height: 20),
                         _resultRow(
                           'Completed Classes',

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/StudentAddFriend.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 
 class StudentFriendList extends StatefulWidget {
@@ -420,6 +421,38 @@ class _StudentFriendListState extends State<StudentFriendList> {
   // REFRESH
   // ============================================================
 
+  String _formatDate(dynamic value) {
+    final date = DateTime.tryParse('${value ?? ''}');
+    if (date == null) return '';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  Future<void> _confirmRequest(String title, String message, String action,
+      Future<void> Function() run) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await run();
+  }
+
   Future<void> refreshData() async {
     if (showFriendList) {
       await loadFriends();
@@ -466,6 +499,20 @@ class _StudentFriendListState extends State<StudentFriendList> {
             fontWeight: FontWeight.bold,
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const StudentAddFriend()),
+              );
+              if (mounted) await refreshData();
+            },
+            icon: const Icon(Icons.person_add, color: Colors.white, size: 18),
+            label: const Text('Add Friend',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
       ),
 
       // ========================================================
@@ -888,6 +935,11 @@ class _StudentFriendListState extends State<StudentFriendList> {
                     ],
                   ),
                 ],
+                const SizedBox(height: 4),
+                Text(
+                  'Friends since ${_formatDate(friend['acceptedDate']).isEmpty ? 'recently' : _formatDate(friend['acceptedDate'])}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
               ],
             ),
           ),
@@ -1103,6 +1155,15 @@ class _StudentFriendListState extends State<StudentFriendList> {
 
                     const SizedBox(height: 5),
 
+                    if (_formatDate(request['requestedDate']).isNotEmpty) ...[
+                      Text(
+                        _formatDate(request['requestedDate']),
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+
                     Text(
                       'Wants to be your friend',
 
@@ -1161,8 +1222,11 @@ class _StudentFriendListState extends State<StudentFriendList> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       if (friendshipId > 0) {
-                        rejectFriendRequest(
-                          friendshipId,
+                        _confirmRequest(
+                          'Reject Friend Request',
+                          "Do you want to reject $senderName's friend request?",
+                          'Reject',
+                          () => rejectFriendRequest(friendshipId),
                         );
                       }
                     },
@@ -1211,8 +1275,11 @@ class _StudentFriendListState extends State<StudentFriendList> {
                   child: ElevatedButton.icon(
                     onPressed: () {
                       if (friendshipId > 0) {
-                        acceptFriendRequest(
-                          friendshipId,
+                        _confirmRequest(
+                          'Accept Friend Request',
+                          'Do you want to accept $senderName as your friend?',
+                          'Accept',
+                          () => acceptFriendRequest(friendshipId),
                         );
                       }
                     },

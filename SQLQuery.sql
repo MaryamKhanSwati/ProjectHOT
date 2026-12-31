@@ -1,3 +1,5 @@
+/* House of Tutor: complete database for a new installation.
+   Run the whole file once in SSMS. If HouseofTutorDb already has tables, nothing is changed. */
 
 SET ANSI_NULLS ON;
 SET ANSI_PADDING ON;
@@ -14,6 +16,14 @@ IF DB_ID(N'HouseofTutorDb') IS NULL
 GO
 
 USE [HouseofTutorDb];
+GO
+
+/* Safety stop: the database could not be created or opened. */
+IF DB_NAME() <> N'HouseofTutorDb'
+BEGIN
+    RAISERROR(N'HouseofTutorDb could not be opened. Nothing was changed.', 16, 1);
+    SET NOEXEC ON;
+END
 GO
 
 /* Safety stop: never run over an existing House of Tutor database. */
@@ -98,6 +108,7 @@ CREATE TABLE dbo.[Users] (
     [role] varchar(20) NULL,
     [account_status] varchar(20) NOT NULL CONSTRAINT [DF_Users_AccountStatus] DEFAULT ('Active'),
     [account_status_changed_at] datetime2(0) NOT NULL CONSTRAINT [DF_Users_AccountStatusChangedAt] DEFAULT (sysutcdatetime()),
+    [profile_image] nvarchar(260) NULL,
     PRIMARY KEY CLUSTERED ([user_id]),
     UNIQUE NONCLUSTERED ([email]),
     CONSTRAINT [CK_Users_AccountStatus] CHECK ([account_status]='Rejected' OR [account_status]='Blocked' OR [account_status]='Active' OR [account_status]='Pending'),
@@ -388,7 +399,7 @@ CREATE TABLE dbo.[Study_Group] (
     [created_date] datetime NULL DEFAULT (getdate()),
     [agreed_hourly_rate] decimal(10,2) NULL,
     PRIMARY KEY CLUSTERED ([study_group_id]),
-    CHECK ([max_students]<=(10)),
+    CONSTRAINT [CK_Study_Group_MaxStudents] CHECK ([max_students]>=(1) AND [max_students]<=(100)),
     CHECK ([status]='Cancelled' OR [status]='Completed' OR [status]='Active' OR [status]='Full' OR [status]='Open'),
     FOREIGN KEY ([course_id]) REFERENCES dbo.[Course] ([course_id]),
     FOREIGN KEY ([created_by_student_id]) REFERENCES dbo.[Student] ([student_id]),
@@ -585,7 +596,7 @@ CREATE TABLE dbo.[Assessment] (
     [published_at] datetime2(0) NULL,
     [closed_at] datetime2(0) NULL,
     CONSTRAINT [PK_Assessment] PRIMARY KEY CLUSTERED ([assessment_id]),
-    CONSTRAINT [CK_Assessment_Type] CHECK ([assessment_type]='Final' OR [assessment_type]='MidTerm' OR [assessment_type]='MonthlyTest' OR [assessment_type]='Assignment' OR [assessment_type]='Quiz'),
+    CONSTRAINT [CK_Assessment_Type] CHECK ([assessment_type]='CompletionQuiz' OR [assessment_type]='Final' OR [assessment_type]='MidTerm' OR [assessment_type]='MonthlyTest' OR [assessment_type]='Assignment' OR [assessment_type]='Quiz'),
     CONSTRAINT [CK_Assessment_Status] CHECK ([status]='Closed' OR [status]='Published' OR [status]='Draft'),
     CONSTRAINT [CK_Assessment_Marks] CHECK ([total_marks]>(0) AND [passing_marks]>=(0) AND [passing_marks]<=[total_marks]),
     CONSTRAINT [FK_Assessment_Course] FOREIGN KEY ([course_id]) REFERENCES dbo.[Course] ([course_id]),
@@ -688,6 +699,7 @@ CREATE TABLE dbo.[Request] (
     [original_class_date] date NULL,
     [makeup_for_request_id] int NULL,
     [attendance_required] bit NOT NULL CONSTRAINT [DF_Request_AttendanceRequired] DEFAULT ((1)),
+    [initiated_by] varchar(10) NULL,
     PRIMARY KEY CLUSTERED ([request_id]),
     FOREIGN KEY ([course_id]) REFERENCES dbo.[Course] ([course_id]),
     FOREIGN KEY ([student_id]) REFERENCES dbo.[Student] ([student_id]),
@@ -927,6 +939,8 @@ CREATE TABLE dbo.[Complaint] (
     [updated_at] datetime2(0) NOT NULL CONSTRAINT [DF_Complaint_UpdatedAt] DEFAULT (sysutcdatetime()),
     [resolved_at] datetime2(0) NULL,
     [withdrawn_at] datetime2(0) NULL,
+    [is_upheld] bit NOT NULL CONSTRAINT [DF_Complaint_is_upheld] DEFAULT ((0)),
+    [is_serious] bit NOT NULL CONSTRAINT [DF_Complaint_is_serious] DEFAULT ((0)),
     CONSTRAINT [PK_Complaint] PRIMARY KEY CLUSTERED ([complaint_id]),
     CONSTRAINT [CK_Complaint_NoSelfComplaint] CHECK ([complainant_user_id]<>[accused_user_id]),
     CONSTRAINT [CK_Complaint_OtherReason] CHECK ([complaint_reason]<>'Other' AND [other_reason] IS NULL OR [complaint_reason]='Other' AND [other_reason] IS NOT NULL AND len(ltrim(rtrim([other_reason])))>(0)),
@@ -1240,7 +1254,7 @@ CREATE TABLE dbo.[Notification] (
     [action_id] int NULL,
     CONSTRAINT [PK_Notification] PRIMARY KEY CLUSTERED ([notification_id]),
     CONSTRAINT [CK_Notification_ReadAt] CHECK ([is_read]=(0) AND [read_at] IS NULL OR [is_read]=(1) AND [read_at] IS NOT NULL),
-    CONSTRAINT [CK_Notification_Type] CHECK ([notification_type]='TutorRecommendation' OR [notification_type]='GroupFee' OR [notification_type]='TutorReplacement' OR [notification_type]='AttendanceRejected' OR [notification_type]='AttendanceAccepted' OR [notification_type]='AttendanceSubmitted' OR [notification_type]='MonthlyReportAvailable' OR [notification_type]='PerformanceBelowThreshold' OR [notification_type]='MarksCorrected' OR [notification_type]='ResultPublished' OR [notification_type]='AssignmentReviewed' OR [notification_type]='AssignmentSubmitted' OR [notification_type]='AssignmentDeadline' OR [notification_type]='AssignmentPublished' OR [notification_type]='AssessmentFailed' OR [notification_type]='AssessmentCreated' OR [notification_type]='ClassCancellationRejected' OR [notification_type]='ClassCancellationApproved' OR [notification_type]='ClassCancellationRequested' OR [notification_type]='MakeupCancelled' OR [notification_type]='MakeupScheduled' OR [notification_type]='PaymentRejected' OR [notification_type]='PaymentConfirmed' OR [notification_type]='PaymentRecorded' OR [notification_type]='ClassRescheduled' OR [notification_type]='UpcomingClassReminder' OR [notification_type]='RequestRejected' OR [notification_type]='RequestAccepted' OR [notification_type]='NewTutorRequest'),
+    CONSTRAINT [CK_Notification_Type] CHECK ([notification_type]='TutorRecommendation' OR [notification_type]='GroupFee' OR [notification_type]='TutorReplacement' OR [notification_type]='AttendanceRejected' OR [notification_type]='AttendanceAccepted' OR [notification_type]='AttendanceSubmitted' OR [notification_type]='MonthlyReportAvailable' OR [notification_type]='PerformanceBelowThreshold' OR [notification_type]='MarksCorrected' OR [notification_type]='ResultPublished' OR [notification_type]='AssignmentReviewed' OR [notification_type]='AssignmentSubmitted' OR [notification_type]='AssignmentDeadline' OR [notification_type]='AssignmentPublished' OR [notification_type]='AssessmentFailed' OR [notification_type]='AssessmentCreated' OR [notification_type]='ClassCancellationRejected' OR [notification_type]='ClassCancellationApproved' OR [notification_type]='ClassCancellationRequested' OR [notification_type]='MakeupCancelled' OR [notification_type]='MakeupScheduled' OR [notification_type]='PaymentRejected' OR [notification_type]='PaymentConfirmed' OR [notification_type]='PaymentRecorded' OR [notification_type]='ClassRescheduled' OR [notification_type]='UpcomingClassReminder' OR [notification_type]='RequestRejected' OR [notification_type]='RequestAccepted' OR [notification_type]='NewTutorRequest' OR [notification_type]='TutorLeave' OR [notification_type]='StudyReminder' OR [notification_type]='StudyRecommendation' OR [notification_type]='TutorMonitoring' OR [notification_type]='Announcement' OR [notification_type]='LessonPlan' OR [notification_type]='ClassFeedback' OR [notification_type]='GoalReminder' OR [notification_type]='PasswordReset' OR [notification_type]='SupportReply' OR [notification_type]='ParentMessage' OR [notification_type]='StudyMaterial' OR [notification_type]='FeedbackReply' OR [notification_type]='CourseRestriction' OR [notification_type]='TopicFeedback' OR [notification_type]='TopicStudy' OR [notification_type]='TutorWarning' OR [notification_type]='ClassArrival' OR [notification_type]='FeeChoice'),
     CONSTRAINT [FK_Notification_ClassRequest] FOREIGN KEY ([related_class_id]) REFERENCES dbo.[Request] ([request_id]),
     CONSTRAINT [FK_Notification_Payment] FOREIGN KEY ([related_payment_id]) REFERENCES dbo.[Payment] ([payment_id]),
     CONSTRAINT [FK_Notification_Request] FOREIGN KEY ([related_request_id]) REFERENCES dbo.[Request] ([request_id]),
@@ -1263,6 +1277,693 @@ CREATE TABLE dbo.[Payment_Admin_Audit] (
     CONSTRAINT [UQ_PaymentAdminAudit_Action] UNIQUE NONCLUSTERED ([payment_id], [action]),
     CONSTRAINT [FK_PaymentAdminAudit_Admin] FOREIGN KEY ([admin_user_id]) REFERENCES dbo.[Users] ([user_id]),
     CONSTRAINT [FK_PaymentAdminAudit_Payment] FOREIGN KEY ([payment_id]) REFERENCES dbo.[Payment] ([payment_id])
+);
+GO
+
+/* ============================ LATER FEATURES ============================ */
+
+/* ---------- Personalized study plan ---------- */
+
+-- One row per student: study time, goals and reminder choices.
+CREATE TABLE dbo.Study_Preference
+(
+    student_id           int NOT NULL CONSTRAINT PK_Study_Preference PRIMARY KEY
+                             CONSTRAINT FK_Study_Preference_Student REFERENCES dbo.Student(student_id),
+    daily_minutes        int NOT NULL,
+    study_days           varchar(30) NOT NULL,   -- for example Mon,Tue,Wed
+    preferred_time       time(0) NULL,
+    weekly_goal_minutes  int NOT NULL,
+    target_date          date NULL,
+    remind_daily         bit NOT NULL CONSTRAINT DF_Study_Preference_daily DEFAULT (1),
+    remind_weekly        bit NOT NULL CONSTRAINT DF_Study_Preference_weekly DEFAULT (1),
+    remind_assessments   bit NOT NULL CONSTRAINT DF_Study_Preference_assessments DEFAULT (1),
+    remind_revision      bit NOT NULL CONSTRAINT DF_Study_Preference_revision DEFAULT (1),
+    created_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_created DEFAULT (SYSUTCDATETIME()),
+    updated_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_updated DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT CK_Study_Preference_daily CHECK (daily_minutes BETWEEN 20 AND 480),
+    CONSTRAINT CK_Study_Preference_goal CHECK (weekly_goal_minutes BETWEEN 0 AND 3360)
+);
+GO
+
+-- Advice from a tutor. The student adds it to the plan or dismisses it.
+CREATE TABLE dbo.Study_Recommendation
+(
+    recommendation_id  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Recommendation PRIMARY KEY,
+    student_id         int NOT NULL CONSTRAINT FK_Study_Recommendation_Student REFERENCES dbo.Student(student_id),
+    tutor_id           int NOT NULL CONSTRAINT FK_Study_Recommendation_Tutor REFERENCES dbo.Tutor(tutor_id),
+    course_id          int NOT NULL CONSTRAINT FK_Study_Recommendation_Course REFERENCES dbo.Course(course_id),
+    topic_id           int NULL CONSTRAINT FK_Study_Recommendation_Topic REFERENCES dbo.Course_Topic(topic_id),
+    kind               varchar(20) NOT NULL,
+    message            nvarchar(1000) NULL,
+    status             varchar(20) NOT NULL CONSTRAINT DF_Study_Recommendation_status DEFAULT ('Pending'),
+    created_at         datetime2(0) NOT NULL CONSTRAINT DF_Study_Recommendation_created DEFAULT (SYSUTCDATETIME()),
+    responded_at       datetime2(0) NULL,
+    CONSTRAINT CK_Study_Recommendation_kind CHECK (kind IN ('Practice','Revision','PlanChange','Feedback')),
+    CONSTRAINT CK_Study_Recommendation_status CHECK (status IN ('Pending','Accepted','Dismissed')),
+    CONSTRAINT CK_Study_Recommendation_content CHECK
+        ((kind IN ('Practice','Revision') AND topic_id IS NOT NULL)
+         OR (kind IN ('PlanChange','Feedback') AND message IS NOT NULL))
+);
+CREATE INDEX IX_Study_Recommendation_student ON dbo.Study_Recommendation(student_id, status);
+GO
+
+-- Self-study only. This is never attendance and never marks a topic as taught.
+CREATE TABLE dbo.Study_Task
+(
+    study_task_id             int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Task PRIMARY KEY,
+    student_id                int NOT NULL CONSTRAINT FK_Study_Task_Student REFERENCES dbo.Student(student_id),
+    course_id                 int NOT NULL CONSTRAINT FK_Study_Task_Course REFERENCES dbo.Course(course_id),
+    topic_id                  int NOT NULL CONSTRAINT FK_Study_Task_Topic REFERENCES dbo.Course_Topic(topic_id),
+    activity                  varchar(20) NOT NULL,
+    task_date                 date NOT NULL,
+    minutes                   int NOT NULL,
+    priority                  varchar(10) NOT NULL,
+    status                    varchar(20) NOT NULL CONSTRAINT DF_Study_Task_status DEFAULT ('Pending'),
+    reason                    nvarchar(300) NOT NULL,
+    is_fixed                  bit NOT NULL CONSTRAINT DF_Study_Task_fixed DEFAULT (0),
+    rescheduled_from_task_id  int NULL CONSTRAINT FK_Study_Task_Previous REFERENCES dbo.Study_Task(study_task_id),
+    recommendation_id         int NULL CONSTRAINT FK_Study_Task_Recommendation
+                                  REFERENCES dbo.Study_Recommendation(recommendation_id),
+    created_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_created DEFAULT (SYSUTCDATETIME()),
+    completed_at              datetime2(0) NULL,
+    updated_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_updated DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT CK_Study_Task_activity CHECK (activity IN ('Study','Practice','Revision')),
+    CONSTRAINT CK_Study_Task_priority CHECK (priority IN ('High','Medium','Low')),
+    CONSTRAINT CK_Study_Task_minutes CHECK (minutes BETWEEN 1 AND 480),
+    CONSTRAINT CK_Study_Task_status CHECK (status IN ('Pending','Completed','Rescheduled','Removed')),
+    CONSTRAINT CK_Study_Task_completed CHECK
+        ((status = 'Completed' AND completed_at IS NOT NULL) OR (status <> 'Completed' AND completed_at IS NULL))
+);
+CREATE INDEX IX_Study_Task_student ON dbo.Study_Task(student_id, task_date);
+-- The same topic cannot be planned twice on one day.
+CREATE UNIQUE INDEX UX_Study_Task_live ON dbo.Study_Task(student_id, topic_id, task_date)
+    WHERE status IN ('Pending','Completed');
+GO
+
+/* ---------- Tutor monitoring ---------- */
+
+CREATE TABLE dbo.Tutor_Monitoring
+(
+    monitoring_id       int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring PRIMARY KEY,
+    tutor_id            int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Tutor REFERENCES dbo.Tutor(tutor_id),
+    started_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Admin REFERENCES dbo.Users(user_id),
+    reason              varchar(80) NOT NULL,
+    description         nvarchar(2000) NOT NULL,
+    priority            varchar(10) NOT NULL CONSTRAINT DF_Tutor_Monitoring_priority DEFAULT ('Medium'),
+    start_date          date NOT NULL,
+    end_date            date NULL,
+    status              varchar(20) NOT NULL CONSTRAINT DF_Tutor_Monitoring_status DEFAULT ('Active'),
+    resolution          nvarchar(2000) NULL,
+    resolved_at         datetime2(0) NULL,
+    created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_created DEFAULT (SYSUTCDATETIME()),
+    updated_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_updated DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT CK_Tutor_Monitoring_status CHECK (status IN ('Active','UnderReview','Cleared','Suspended')),
+    CONSTRAINT CK_Tutor_Monitoring_priority CHECK (priority IN ('Low','Medium','High')),
+    CONSTRAINT CK_Tutor_Monitoring_dates CHECK (end_date IS NULL OR end_date >= start_date),
+    CONSTRAINT CK_Tutor_Monitoring_resolved CHECK
+        ((status = 'Cleared' AND resolved_at IS NOT NULL AND resolution IS NOT NULL)
+         OR (status <> 'Cleared' AND resolved_at IS NULL AND resolution IS NULL))
+);
+CREATE INDEX IX_Tutor_Monitoring_tutor ON dbo.Tutor_Monitoring(tutor_id, created_at);
+-- One open case per tutor; cleared cases stay as history.
+CREATE UNIQUE INDEX UX_Tutor_Monitoring_open ON dbo.Tutor_Monitoring(tutor_id) WHERE status <> 'Cleared';
+GO
+
+CREATE TABLE dbo.Tutor_Monitoring_History
+(
+    history_id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring_History PRIMARY KEY,
+    monitoring_id       int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_Case REFERENCES dbo.Tutor_Monitoring(monitoring_id),
+    entry_type          varchar(20) NOT NULL,
+    previous_status     varchar(20) NULL,
+    new_status          varchar(20) NULL,
+    details             nvarchar(2500) NOT NULL,
+    changed_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_User REFERENCES dbo.Users(user_id),
+    created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_History_created DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT CK_Tutor_Monitoring_History_type CHECK
+        (entry_type IN ('Started','StatusChange','Note','Edited','ProfileChange'))
+);
+CREATE INDEX IX_Tutor_Monitoring_History_case ON dbo.Tutor_Monitoring_History(monitoring_id, created_at);
+GO
+
+/* ---------- Requests to study one topic ---------- */
+
+CREATE TABLE dbo.Topic_Study_Request (
+    topic_request_id int IDENTITY(1,1) PRIMARY KEY,
+    student_id       int NOT NULL REFERENCES dbo.Student(student_id),
+    tutor_id         int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id        int NOT NULL REFERENCES dbo.Course(course_id),
+    topic_id         int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    level            varchar(20) NOT NULL,
+    problem          nvarchar(1000) NULL,
+    sessions         int NOT NULL CHECK (sessions BETWEEN 1 AND 8),   -- one hour each
+    hourly_rate      decimal(10,2) NOT NULL,                          -- fixed when sent
+    fee_multiplier   decimal(4,2) NOT NULL,
+    estimated_fee    decimal(10,2) NOT NULL,
+    status           varchar(10) NOT NULL
+        CHECK (status IN ('Pending','Suggested','Accepted','Rejected','Cancelled','Expired')),
+    reason           nvarchar(500) NULL,                              -- rejection or tutor's note
+    request_group_id int NULL REFERENCES dbo.Request_Group(request_group_id),  -- the booked classes
+    created_at       datetime2(0) NOT NULL,                           -- UTC
+    responded_at     datetime2(0) NULL
+);
+
+CREATE UNIQUE INDEX UX_Topic_Study_Request_Open ON dbo.Topic_Study_Request(student_id, topic_id)
+    WHERE status IN ('Pending','Suggested');
+GO
+
+CREATE TABLE dbo.Topic_Study_Session (
+    session_id       int IDENTITY(1,1) PRIMARY KEY,
+    topic_request_id int NOT NULL REFERENCES dbo.Topic_Study_Request(topic_request_id) ON DELETE CASCADE,
+    class_date       date NOT NULL,
+    time             varchar(20) NOT NULL,
+    is_suggestion    bit NOT NULL DEFAULT 0                           -- 1: offered by the tutor
+);
+GO
+
+/* ---------- Topic feedback and one-to-one make-up topics ---------- */
+
+CREATE TABLE dbo.Topic_Feedback (
+    topic_feedback_id int IDENTITY(1,1) PRIMARY KEY,
+    student_id  int NOT NULL REFERENCES dbo.Student(student_id),
+    tutor_id    int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id   int NOT NULL REFERENCES dbo.Course(course_id),
+    topic_id    int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    class_kind  varchar(10) NOT NULL CHECK (class_kind IN ('Individual','Group','Makeup')),
+    class_id    int NOT NULL,          -- attendance / group class / make-up class id, by kind
+    class_date  date NOT NULL,
+    feedback_by varchar(10) NOT NULL CHECK (feedback_by IN ('Student','Tutor')),
+    rating      int NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment     varchar(255) NOT NULL,
+    feedback_date datetime NOT NULL,   -- UTC, as in Feedback
+    CONSTRAINT UX_Topic_Feedback UNIQUE (class_kind, class_id, topic_id, student_id, feedback_by)
+);
+GO
+
+CREATE TABLE dbo.Request_Makeup_Topic (
+    request_id int NOT NULL REFERENCES dbo.Request(request_id) ON DELETE CASCADE,  -- the make-up class
+    topic_id   int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    PRIMARY KEY (request_id, topic_id)
+);
+GO
+
+/* ---------- Restricting one course of a tutor ---------- */
+
+CREATE TABLE dbo.Course_Restriction (
+    restriction_id     int IDENTITY(1,1) PRIMARY KEY,
+    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
+    source             varchar(10) NOT NULL CHECK (source IN ('Automatic','Manual')),
+    reason             nvarchar(1000) NOT NULL,
+    start_at           datetime2(0) NOT NULL,      -- all times here are UTC
+    end_at             datetime2(0) NULL,          -- NULL: until the Admin restores it
+    ended_at           datetime2(0) NULL,          -- NULL: still in force
+    end_type           varchar(10) NULL CHECK (end_type IN ('Restored','Expired')),
+    ended_by_user_id   int NULL,
+    end_note           nvarchar(1000) NULL,
+    created_by_user_id int NULL,                   -- NULL: the system
+    average_rating     decimal(3,2) NULL,          -- figures when it was applied
+    rating_count       int NOT NULL DEFAULT 0,
+    complaint_count    int NOT NULL DEFAULT 0,
+    request_status     varchar(10) NULL CHECK (request_status IN ('Pending','MoreInfo','Rejected','Approved')),
+    request_message    nvarchar(1000) NULL,        -- the tutor's restoration request
+    request_reply      nvarchar(1000) NULL,        -- the Admin's answer
+    requested_at       datetime2(0) NULL
+);
+
+CREATE UNIQUE INDEX UX_Course_Restriction_Open ON dbo.Course_Restriction(tutor_id, course_id) WHERE ended_at IS NULL;
+GO
+
+CREATE TABLE dbo.Course_Restriction_History (
+    history_id         int IDENTITY(1,1) PRIMARY KEY,
+    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
+    action             varchar(30) NOT NULL,
+    details            nvarchar(2000) NOT NULL,
+    changed_by_user_id int NULL,
+    created_at         datetime2(0) NOT NULL
+);
+GO
+
+CREATE TABLE dbo.Course_Restriction_Setting (
+    setting_id         tinyint NOT NULL PRIMARY KEY CHECK (setting_id = 1),
+    auto_enabled       bit NOT NULL,
+    min_feedback       int NOT NULL,
+    min_rating         decimal(3,2) NOT NULL,
+    feedback_days      int NOT NULL,
+    failures_needed    int NOT NULL,
+    days_between       int NOT NULL,
+    min_complaints     int NOT NULL,
+    complaint_days     int NOT NULL,
+    restriction_days   int NULL,                   -- NULL: until the Admin restores it
+    updated_by_user_id int NULL,
+    updated_at         datetime2(0) NULL
+);
+GO
+
+CREATE TABLE dbo.Course_Performance_Check (
+    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
+    fail_count         int NOT NULL,
+    last_failed_at     datetime2(0) NULL,
+    evidence_since     datetime2(0) NULL,          -- older evidence is not counted again
+    PRIMARY KEY (tutor_id, course_id)
+);
+GO
+
+CREATE TABLE dbo.Course_Restriction_Stay (
+    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
+    student_id         int NOT NULL REFERENCES dbo.Student(student_id),
+    created_at         datetime2(0) NOT NULL,
+    PRIMARY KEY (restriction_id, student_id)
+);
+GO
+
+/* ---------- Admin settings ---------- */
+
+CREATE TABLE dbo.App_Setting (
+    setting_id                  INT          NOT NULL CONSTRAINT PK_App_Setting PRIMARY KEY CONSTRAINT CK_App_Setting_One CHECK (setting_id = 1),
+    tutors_per_lt_room          INT          NOT NULL CONSTRAINT CK_App_Setting_Tutors CHECK (tutors_per_lt_room BETWEEN 1 AND 50),
+    students_per_group          INT          NOT NULL CONSTRAINT CK_App_Setting_Students CHECK (students_per_group BETWEEN 2 AND 100),
+    attendance_auto_accept_days INT          NOT NULL CONSTRAINT CK_App_Setting_Days CHECK (attendance_auto_accept_days BETWEEN 1 AND 30),
+    max_radius_km               DECIMAL(6,2) NOT NULL CONSTRAINT CK_App_Setting_Radius CHECK (max_radius_km BETWEEN 1 AND 500),
+    extended_fee_multiplier     DECIMAL(4,2) NOT NULL CONSTRAINT CK_App_Setting_Multiplier CHECK (extended_fee_multiplier BETWEEN 1 AND 10),
+    quiz_pass_percentage        DECIMAL(5,2) NOT NULL CONSTRAINT CK_App_Setting_Pass CHECK (quiz_pass_percentage BETWEEN 1 AND 100),
+    reminder_lead_minutes       INT          NOT NULL CONSTRAINT CK_App_Setting_Lead CHECK (reminder_lead_minutes BETWEEN 5 AND 120)
+);
+GO
+
+/* ---------- Tutor performance: arrival, lateness, late-class fees and warnings ---------- */
+
+CREATE TABLE dbo.Tutor_Performance_Setting
+(
+    setting_id        int NOT NULL CONSTRAINT PK_Tutor_Performance_Setting PRIMARY KEY
+                      CONSTRAINT CK_Tutor_Performance_Setting_one CHECK (setting_id = 1),
+    started_on        date NOT NULL,   -- classes before this date are never counted
+    grace_minutes     int NOT NULL,
+    window_days       int NOT NULL,
+    response_days     int NOT NULL,
+    absence_warning   int NOT NULL,
+    absence_official  int NOT NULL,
+    absence_review    int NOT NULL,
+    late_warning      int NOT NULL,
+    late_official     int NOT NULL,
+    min_feedback      int NOT NULL,
+    min_rating        decimal(3,2) NOT NULL,
+    min_complaints    int NOT NULL,
+    improvement_days  int NOT NULL
+);
+GO
+
+-- One row per session the tutor held, so a group arrival is stored once. Pakistan local time.
+CREATE TABLE dbo.Class_Session_Timing
+(
+    timing_id   int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Class_Session_Timing PRIMARY KEY,
+    tutor_id    int NOT NULL CONSTRAINT FK_Class_Session_Timing_Tutor REFERENCES dbo.Tutor(tutor_id),
+    class_date  date NOT NULL,
+    start_time  time(0) NOT NULL,
+    end_time    time(0) NOT NULL,
+    arrived_at  datetime2(0) NULL,
+    ended_at    datetime2(0) NULL,
+    CONSTRAINT UX_Class_Session_Timing UNIQUE (tutor_id, class_date, start_time)
+);
+GO
+
+CREATE TABLE dbo.Tutor_Incident
+(
+    incident_id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Incident PRIMARY KEY,
+    tutor_id             int NOT NULL CONSTRAINT FK_Tutor_Incident_Tutor REFERENCES dbo.Tutor(tutor_id),
+    class_date           date NOT NULL,
+    start_time           time(0) NOT NULL,
+    end_time             time(0) NOT NULL,
+    class_kind           varchar(10) NOT NULL,
+    incident_type        varchar(10) NOT NULL,
+    minutes              int NOT NULL,
+    status               varchar(10) NOT NULL,
+    reported_by_user_id  int NULL CONSTRAINT FK_Tutor_Incident_Reporter REFERENCES dbo.Users(user_id),
+    report_note          nvarchar(500) NULL,
+    tutor_reply          nvarchar(500) NULL,
+    admin_user_id        int NULL CONSTRAINT FK_Tutor_Incident_Admin REFERENCES dbo.Users(user_id),
+    admin_note           nvarchar(500) NULL,
+    created_at           datetime2(0) NOT NULL,
+    verified_at          datetime2(0) NULL,
+    CONSTRAINT CK_Tutor_Incident_type CHECK (incident_type IN ('Absent','Late','LeftEarly')),
+    CONSTRAINT CK_Tutor_Incident_status CHECK (status IN ('Reported','Disputed','Verified','Dismissed')),
+    CONSTRAINT UX_Tutor_Incident UNIQUE (tutor_id, class_date, start_time, incident_type)
+);
+CREATE INDEX IX_Tutor_Incident_status ON dbo.Tutor_Incident(status, created_at);
+GO
+
+-- The fee of one student for one class the tutor was late for. choice NULL = not charged yet.
+CREATE TABLE dbo.Class_Fee_Choice
+(
+    choice_id           int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Class_Fee_Choice PRIMARY KEY,
+    class_kind          varchar(10) NOT NULL,
+    attendance_id       int NOT NULL,
+    student_id          int NOT NULL CONSTRAINT FK_Class_Fee_Choice_Student REFERENCES dbo.Student(student_id),
+    tutor_id            int NOT NULL CONSTRAINT FK_Class_Fee_Choice_Tutor REFERENCES dbo.Tutor(tutor_id),
+    class_date          date NOT NULL,
+    start_time          time(0) NOT NULL,
+    scheduled_minutes   int NOT NULL,
+    taught_minutes      int NOT NULL,
+    full_amount         decimal(10,2) NOT NULL,
+    adjusted_amount     decimal(10,2) NOT NULL,
+    satisfied           bit NULL,
+    choice              varchar(10) NULL,
+    settled_by          varchar(10) NULL,
+    chosen_by_user_id   int NULL,
+    chosen_at           datetime2(0) NULL,
+    due_by              datetime2(0) NULL,
+    created_at          datetime2(0) NOT NULL,
+    CONSTRAINT CK_Class_Fee_Choice_kind CHECK (class_kind IN ('individual','group','makeup')),
+    CONSTRAINT CK_Class_Fee_Choice_choice CHECK (choice IS NULL OR choice IN ('Full','Adjustment')),
+    CONSTRAINT UX_Class_Fee_Choice UNIQUE (class_kind, attendance_id)
+);
+CREATE INDEX IX_Class_Fee_Choice_student ON dbo.Class_Fee_Choice(student_id, choice);
+GO
+
+CREATE TABLE dbo.Tutor_Warning
+(
+    warning_id        int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Warning PRIMARY KEY,
+    tutor_id          int NOT NULL CONSTRAINT FK_Tutor_Warning_Tutor REFERENCES dbo.Tutor(tutor_id),
+    category          varchar(15) NOT NULL,
+    stage             int NOT NULL,
+    reason            nvarchar(500) NOT NULL,
+    trigger_key       varchar(80) NOT NULL,
+    monitoring_id     int NULL CONSTRAINT FK_Tutor_Warning_Case REFERENCES dbo.Tutor_Monitoring(monitoring_id),
+    monitoring_until  date NOT NULL,
+    status            varchar(10) NOT NULL,
+    created_at        datetime2(0) NOT NULL,
+    CONSTRAINT CK_Tutor_Warning_category CHECK (category IN ('Attendance','Punctuality','Teaching','Safety')),
+    CONSTRAINT CK_Tutor_Warning_status CHECK (status IN ('Open','Improved','Escalated')),
+    CONSTRAINT UX_Tutor_Warning UNIQUE (tutor_id, trigger_key)
+);
+GO
+
+/* ---------- Tutor leave and extra skills ---------- */
+
+CREATE TABLE dbo.Tutor_Leave (
+    leave_id    int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Leave PRIMARY KEY,
+    tutor_id    int NOT NULL CONSTRAINT FK_Tutor_Leave_Tutor REFERENCES dbo.Tutor(tutor_id),
+    start_date  date NOT NULL,
+    end_date    date NULL,
+    start_time  time(0) NULL,
+    end_time    time(0) NULL,
+    week_day    varchar(3) NULL,          -- set for a leave that repeats every week
+    reason      varchar(30) NOT NULL,
+    note        nvarchar(300) NULL,
+    created_at  datetime2(7) NOT NULL DEFAULT (SYSDATETIME()),
+    CONSTRAINT CK_Tutor_Leave_dates CHECK
+        ((week_day IS NULL AND end_date IS NOT NULL AND end_date >= start_date) OR (week_day IS NOT NULL AND end_date IS NULL)),
+    CONSTRAINT CK_Tutor_Leave_times CHECK
+        ((start_time IS NULL AND end_time IS NULL) OR (start_time IS NOT NULL AND end_time IS NOT NULL AND end_time > start_time)),
+    CONSTRAINT CK_Tutor_Leave_weekday CHECK (week_day IS NULL OR week_day IN ('Mon','Tue','Wed','Thu','Fri','Sat','Sun'))
+);
+CREATE INDEX IX_Tutor_Leave_tutor ON dbo.Tutor_Leave(tutor_id, start_date);
+GO
+
+CREATE TABLE dbo.Tutor_Extra_Skill (
+    skill_id               int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Extra_Skill PRIMARY KEY,
+    tutor_id               int NOT NULL,
+    course_id              int NOT NULL,
+    skill_name             nvarchar(150) NOT NULL,
+    certificate_done       bit NOT NULL DEFAULT (0),
+    certificate_file_name  nvarchar(255) NULL,
+    certificate_file_path  varchar(500) NULL,
+    diploma_done           bit NOT NULL DEFAULT (0),
+    diploma_file_name      nvarchar(255) NULL,
+    diploma_file_path      varchar(500) NULL,
+    created_date           datetime2(0) NOT NULL,
+    CONSTRAINT FK_Tutor_Extra_Skill_Tutor_Course FOREIGN KEY (tutor_id, course_id)
+        REFERENCES dbo.Tutor_Course(tutor_id, course_id) ON DELETE CASCADE,
+    CONSTRAINT CK_Tutor_Extra_Skill_certificate CHECK (certificate_done = 0 OR certificate_file_path IS NOT NULL),
+    CONSTRAINT CK_Tutor_Extra_Skill_diploma CHECK (diploma_done = 0 OR diploma_file_path IS NOT NULL)
+);
+CREATE INDEX IX_Tutor_Extra_Skill_subject ON dbo.Tutor_Extra_Skill(tutor_id, course_id);
+GO
+
+/* ---------- Lesson plans ---------- */
+
+CREATE TABLE dbo.Lesson_Plan (
+    lesson_plan_id       int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Lesson_Plan PRIMARY KEY,
+    request_id           int NOT NULL CONSTRAINT FK_Lesson_Plan_Request REFERENCES dbo.Request(request_id),
+    study_group_id       int NULL CONSTRAINT FK_Lesson_Plan_Group REFERENCES dbo.Study_Group(study_group_id),
+    topic_id             int NOT NULL CONSTRAINT FK_Lesson_Plan_Topic REFERENCES dbo.Course_Topic(topic_id),
+    title                nvarchar(200) NOT NULL,
+    description          nvarchar(1000) NULL,
+    planned_minutes      int NOT NULL,
+    actual_minutes       int NULL,
+    fully_covered        bit NULL,
+    remarks              nvarchar(1000) NULL,
+    created_at           datetime2(0) NOT NULL,
+    updated_at           datetime2(0) NOT NULL,
+    progress_updated_at  datetime2(0) NULL,
+    CONSTRAINT UQ_Lesson_Plan_class UNIQUE (request_id, study_group_id),
+    CONSTRAINT CK_Lesson_Plan_planned CHECK (planned_minutes BETWEEN 1 AND 600),
+    CONSTRAINT CK_Lesson_Plan_progress CHECK
+        ((progress_updated_at IS NULL AND actual_minutes IS NULL AND fully_covered IS NULL AND remarks IS NULL)
+         OR (progress_updated_at IS NOT NULL AND actual_minutes BETWEEN 0 AND 600 AND fully_covered IS NOT NULL))
+);
+GO
+
+CREATE TABLE dbo.Lesson_Objective (
+    objective_id        int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Lesson_Objective PRIMARY KEY,
+    original_lesson_id  int NOT NULL CONSTRAINT FK_Lesson_Objective_Lesson REFERENCES dbo.Lesson_Plan(lesson_plan_id),
+    objective_text      nvarchar(300) NOT NULL
+);
+CREATE INDEX IX_Lesson_Objective_lesson ON dbo.Lesson_Objective(original_lesson_id);
+GO
+
+CREATE TABLE dbo.Lesson_Plan_Objective (
+    lesson_plan_id     int NOT NULL CONSTRAINT FK_Lesson_Plan_Objective_Lesson REFERENCES dbo.Lesson_Plan(lesson_plan_id),
+    objective_id       int NOT NULL CONSTRAINT FK_Lesson_Plan_Objective_Objective REFERENCES dbo.Lesson_Objective(objective_id),
+    objective_order    int NOT NULL,
+    status             varchar(20) NOT NULL DEFAULT ('Pending'),
+    status_updated_at  datetime2(0) NULL,
+    CONSTRAINT PK_Lesson_Plan_Objective PRIMARY KEY (lesson_plan_id, objective_id),
+    CONSTRAINT CK_Lesson_Plan_Objective_status CHECK (status IN ('Pending','Partially Completed','Completed'))
+);
+CREATE INDEX IX_Lesson_Plan_Objective_objective ON dbo.Lesson_Plan_Objective(objective_id);
+GO
+
+CREATE TABLE dbo.Lesson_Progress_Log (
+    log_id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Lesson_Progress_Log PRIMARY KEY,
+    lesson_plan_id  int NOT NULL CONSTRAINT FK_Lesson_Progress_Log_Lesson REFERENCES dbo.Lesson_Plan(lesson_plan_id),
+    objective_id    int NULL CONSTRAINT FK_Lesson_Progress_Log_Objective REFERENCES dbo.Lesson_Objective(objective_id),
+    tutor_id        int NOT NULL CONSTRAINT FK_Lesson_Progress_Log_Tutor REFERENCES dbo.Tutor(tutor_id),
+    old_status      varchar(20) NULL,
+    new_status      varchar(20) NULL,
+    note            nvarchar(300) NULL,
+    changed_at      datetime2(0) NOT NULL
+);
+CREATE INDEX IX_Lesson_Progress_Log_lesson ON dbo.Lesson_Progress_Log(lesson_plan_id);
+GO
+
+/* ---------- Class feedback from the tutor ---------- */
+
+CREATE TABLE dbo.Class_Feedback (
+    class_feedback_id      int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Class_Feedback PRIMARY KEY,
+    student_id             int NOT NULL CONSTRAINT FK_Class_Feedback_Student REFERENCES dbo.Student(student_id),
+    tutor_id               int NOT NULL CONSTRAINT FK_Class_Feedback_Tutor REFERENCES dbo.Tutor(tutor_id),
+    course_id              int NOT NULL CONSTRAINT FK_Class_Feedback_Course REFERENCES dbo.Course(course_id),
+    request_id             int NOT NULL,
+    study_group_id         int NULL,
+    class_date             date NOT NULL,
+    start_time             time(0) NOT NULL,
+    topic_id               int NULL CONSTRAINT FK_Class_Feedback_Topic REFERENCES dbo.Course_Topic(topic_id),
+    understanding          varchar(20) NOT NULL,
+    homework               varchar(20) NULL,
+    participation          varchar(20) NOT NULL,
+    homework_comment       nvarchar(500) NULL,
+    participation_comment  nvarchar(500) NULL,
+    suggestions            nvarchar(1000) NULL,
+    created_at             datetime2(0) NOT NULL,
+    updated_at             datetime2(0) NOT NULL,
+    CONSTRAINT UQ_Class_Feedback_class UNIQUE (student_id, tutor_id, course_id, class_date, start_time),
+    CONSTRAINT CK_Class_Feedback_understanding CHECK (understanding IN ('Excellent','Good','Average','Needs Improvement')),
+    CONSTRAINT CK_Class_Feedback_homework CHECK (homework IN ('Excellent','Good','Average','Poor','Not Submitted')),
+    CONSTRAINT CK_Class_Feedback_participation CHECK (participation IN ('Highly Active','Active','Average','Less Active'))
+);
+CREATE INDEX IX_Class_Feedback_tutor ON dbo.Class_Feedback(tutor_id, student_id);
+GO
+
+CREATE TABLE dbo.Class_Feedback_Weak_Area (
+    class_feedback_id  int NOT NULL CONSTRAINT FK_Class_Feedback_Weak_Area_Feedback
+                           REFERENCES dbo.Class_Feedback(class_feedback_id) ON DELETE CASCADE,
+    topic_id           int NOT NULL CONSTRAINT FK_Class_Feedback_Weak_Area_Topic REFERENCES dbo.Course_Topic(topic_id),
+    note               nvarchar(500) NOT NULL,
+    CONSTRAINT PK_Class_Feedback_Weak_Area PRIMARY KEY (class_feedback_id, topic_id)
+);
+GO
+
+/* ---------- Learning goals and badges ---------- */
+
+CREATE TABLE dbo.Learning_Goal (
+    goal_id       int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Learning_Goal PRIMARY KEY,
+    student_id    int NOT NULL CONSTRAINT FK_Learning_Goal_Student REFERENCES dbo.Student(student_id),
+    course_id     int NOT NULL CONSTRAINT FK_Learning_Goal_Course REFERENCES dbo.Course(course_id),
+    title         nvarchar(150) NOT NULL,
+    description   nvarchar(1000) NULL,
+    period        varchar(10) NOT NULL,
+    activity      varchar(20) NOT NULL,
+    target_value  int NOT NULL,
+    manual_value  int NOT NULL DEFAULT (0),
+    start_date    date NOT NULL,
+    end_date      date NOT NULL,
+    completed_at  datetime2(0) NULL,
+    created_at    datetime2(0) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    updated_at    datetime2(0) NOT NULL DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT CK_Learning_Goal_period CHECK (period IN ('Weekly','Monthly')),
+    CONSTRAINT CK_Learning_Goal_activity CHECK (activity IN ('Classes','StudyHours','StudyTasks','Topics','Assignments','Other')),
+    CONSTRAINT CK_Learning_Goal_target CHECK (target_value BETWEEN 1 AND 1000),
+    CONSTRAINT CK_Learning_Goal_manual CHECK (manual_value >= 0),
+    CONSTRAINT CK_Learning_Goal_dates CHECK (end_date >= start_date)
+);
+CREATE INDEX IX_Learning_Goal_student ON dbo.Learning_Goal(student_id, end_date);
+GO
+
+CREATE TABLE dbo.Student_Badge (
+    student_id  int NOT NULL CONSTRAINT FK_Student_Badge_Student REFERENCES dbo.Student(student_id),
+    badge_code  varchar(30) NOT NULL,
+    earned_at   datetime2(0) NOT NULL,
+    CONSTRAINT PK_Student_Badge PRIMARY KEY (student_id, badge_code)
+);
+GO
+
+/* ---------- Course completion quiz and certificate ---------- */
+
+CREATE TABLE dbo.Quiz_Question (
+    question_id     int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Quiz_Question PRIMARY KEY,
+    assessment_id   int NOT NULL CONSTRAINT FK_Quiz_Question_Assessment REFERENCES dbo.Assessment(assessment_id) ON DELETE CASCADE,
+    topic_id        int NOT NULL CONSTRAINT FK_Quiz_Question_Topic REFERENCES dbo.Course_Topic(topic_id),
+    question_order  int NOT NULL,
+    question_text   nvarchar(1000) NOT NULL,
+    option_a        nvarchar(300) NOT NULL,
+    option_b        nvarchar(300) NOT NULL,
+    option_c        nvarchar(300) NOT NULL,
+    option_d        nvarchar(300) NOT NULL,
+    correct_option  char(1) NOT NULL,
+    CONSTRAINT CK_Quiz_Question_correct CHECK (correct_option IN ('A','B','C','D'))
+);
+CREATE INDEX IX_Quiz_Question_assessment ON dbo.Quiz_Question(assessment_id, question_order);
+GO
+
+CREATE TABLE dbo.Quiz_Answer (
+    answer_id              int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Quiz_Answer PRIMARY KEY,
+    assessment_student_id  int NOT NULL CONSTRAINT FK_Quiz_Answer_Attempt REFERENCES dbo.Assessment_Student(assessment_student_id),
+    question_id            int NOT NULL CONSTRAINT FK_Quiz_Answer_Question REFERENCES dbo.Quiz_Question(question_id),
+    selected_option        char(1) NOT NULL,
+    is_correct             bit NOT NULL,
+    CONSTRAINT UQ_Quiz_Answer UNIQUE (assessment_student_id, question_id),
+    CONSTRAINT CK_Quiz_Answer_option CHECK (selected_option IN ('A','B','C','D'))
+);
+GO
+
+CREATE TABLE dbo.Course_Certificate (
+    certificate_id         int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Course_Certificate PRIMARY KEY,
+    certificate_number     varchar(20) NOT NULL CONSTRAINT UQ_Course_Certificate_number UNIQUE,
+    student_id             int NOT NULL CONSTRAINT FK_Course_Certificate_Student REFERENCES dbo.Student(student_id),
+    course_id              int NOT NULL CONSTRAINT FK_Course_Certificate_Course REFERENCES dbo.Course(course_id),
+    tutor_id               int NOT NULL CONSTRAINT FK_Course_Certificate_Tutor REFERENCES dbo.Tutor(tutor_id),
+    assessment_student_id  int NOT NULL CONSTRAINT FK_Course_Certificate_Attempt REFERENCES dbo.Assessment_Student(assessment_student_id)
+                               CONSTRAINT UQ_Course_Certificate_attempt UNIQUE,
+    student_name           nvarchar(200) NOT NULL,
+    course_name            nvarchar(200) NOT NULL,
+    tutor_name             nvarchar(200) NOT NULL,
+    obtained_marks         decimal(7,2) NOT NULL,
+    total_marks            decimal(7,2) NOT NULL,
+    percentage             decimal(5,2) NOT NULL,
+    issued_at              datetime2(0) NOT NULL,
+    CONSTRAINT UQ_Course_Certificate_student_course UNIQUE (student_id, course_id),
+    CONSTRAINT CK_Course_Certificate_marks CHECK
+        (total_marks > 0 AND obtained_marks BETWEEN 0 AND total_marks AND percentage BETWEEN 0 AND 100)
+);
+GO
+
+/* ---------- Password reset, help center, parent chat, notification choices,
+              study material and feedback replies ---------- */
+
+CREATE TABLE dbo.Password_Reset_Request (
+    reset_id            int IDENTITY(1,1) PRIMARY KEY,
+    user_id             int NULL,
+    call_code           varchar(10) NULL,
+    secret_hash         varchar(64) NULL,
+    status              varchar(20) NULL,
+    created_at          datetime NULL,
+    decided_at          datetime NULL,
+    decided_by_user_id  int NULL,
+    remarks             nvarchar(500) NULL
+);
+GO
+
+CREATE TABLE dbo.Faq (
+    faq_id      int IDENTITY(1,1) PRIMARY KEY,
+    question    nvarchar(300) NULL,
+    answer      nvarchar(2000) NULL,
+    audience    varchar(20) NULL,
+    created_at  datetime NULL
+);
+GO
+
+CREATE TABLE dbo.Support_Ticket (
+    ticket_id   int IDENTITY(1,1) PRIMARY KEY,
+    user_id     int NULL,
+    category    varchar(30) NULL,
+    subject     nvarchar(150) NULL,
+    status      varchar(20) NULL,
+    created_at  datetime NULL,
+    updated_at  datetime NULL
+);
+GO
+
+CREATE TABLE dbo.Support_Ticket_Reply (
+    reply_id        int IDENTITY(1,1) PRIMARY KEY,
+    ticket_id       int NULL,
+    sender_user_id  int NULL,
+    is_admin        bit NULL,
+    message         nvarchar(2000) NULL,
+    created_at      datetime NULL
+);
+GO
+
+CREATE TABLE dbo.Parent_Tutor_Message (
+    message_id      int IDENTITY(1,1) PRIMARY KEY,
+    parent_user_id  int NULL,
+    tutor_user_id   int NULL,
+    sender_user_id  int NULL,
+    message_text    nvarchar(1000) NULL,
+    is_read         bit NULL,
+    sent_at         datetime NULL
+);
+GO
+
+CREATE TABLE dbo.Notification_Preference (
+    preference_id  int IDENTITY(1,1) PRIMARY KEY,
+    user_id        int NULL,
+    category       varchar(40) NULL,
+    is_enabled     bit NULL
+);
+GO
+
+CREATE TABLE dbo.Study_Material (
+    material_id    int IDENTITY(1,1) PRIMARY KEY,
+    tutor_id       int NULL,
+    course_id      int NULL,
+    topic_id       int NULL,
+    title          nvarchar(150) NULL,
+    description    nvarchar(500) NULL,
+    original_name  nvarchar(200) NULL,
+    stored_name    varchar(100) NULL,
+    content_type   varchar(50) NULL,
+    size_bytes     int NULL,
+    uploaded_at    datetime NULL
+);
+GO
+
+CREATE TABLE dbo.Feedback_Reply (
+    reply_id     int IDENTITY(1,1) PRIMARY KEY,
+    feedback_id  int NULL,
+    tutor_id     int NULL,
+    reply_text   nvarchar(500) NULL,
+    created_at   datetime NULL
 );
 GO
 
@@ -1369,456 +2070,422 @@ GO
 CREATE UNIQUE NONCLUSTERED INDEX [UX_TutorReplacement_OneActivePerAssignment] ON dbo.[Tutor_Replacement_Request] ([student_id], [course_id], [current_tutor_id]) WHERE ([status] IN ('Pending', 'Under Review', 'Approved', 'Tutor Assignment Pending'));
 GO
 
-PRINT N'House of Tutor database structure created.';
-GO
-SET NOEXEC OFF;
-GO
+/* ============================ STARTING DATA ============================ */
 
-/* Smart personalized study plan. Run once on HouseofTutorDb (safe to run again).
-   Run after TutorMonitoring.sql.
-   Adds three tables and two notification types. No existing data is changed. */
-SET QUOTED_IDENTIFIER ON;   -- needed for the filtered indexes
-SET ANSI_NULLS ON;
-SET NOCOUNT ON;
 SET XACT_ABORT ON;
-BEGIN TRANSACTION;
-
--- One row per student: study time, goals and reminder choices.
-IF OBJECT_ID('dbo.Study_Preference') IS NULL
-BEGIN
-    CREATE TABLE dbo.Study_Preference
-    (
-        student_id           int NOT NULL CONSTRAINT PK_Study_Preference PRIMARY KEY
-                                 CONSTRAINT FK_Study_Preference_Student REFERENCES dbo.Student(student_id),
-        daily_minutes        int NOT NULL,
-        study_days           varchar(30) NOT NULL,   -- for example Mon,Tue,Wed
-        preferred_time       time(0) NULL,
-        weekly_goal_minutes  int NOT NULL,
-        target_date          date NULL,
-        remind_daily         bit NOT NULL CONSTRAINT DF_Study_Preference_daily DEFAULT (1),
-        remind_weekly        bit NOT NULL CONSTRAINT DF_Study_Preference_weekly DEFAULT (1),
-        remind_assessments   bit NOT NULL CONSTRAINT DF_Study_Preference_assessments DEFAULT (1),
-        remind_revision      bit NOT NULL CONSTRAINT DF_Study_Preference_revision DEFAULT (1),
-        created_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_created DEFAULT (SYSUTCDATETIME()),
-        updated_at           datetime2(0) NOT NULL CONSTRAINT DF_Study_Preference_updated DEFAULT (SYSUTCDATETIME()),
-        CONSTRAINT CK_Study_Preference_daily CHECK (daily_minutes BETWEEN 20 AND 480),
-        CONSTRAINT CK_Study_Preference_goal CHECK (weekly_goal_minutes BETWEEN 0 AND 3360)
-    );
-END;
-
--- Advice from a tutor. The student adds it to the plan or dismisses it.
-IF OBJECT_ID('dbo.Study_Recommendation') IS NULL
-BEGIN
-    CREATE TABLE dbo.Study_Recommendation
-    (
-        recommendation_id  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Recommendation PRIMARY KEY,
-        student_id         int NOT NULL CONSTRAINT FK_Study_Recommendation_Student REFERENCES dbo.Student(student_id),
-        tutor_id           int NOT NULL CONSTRAINT FK_Study_Recommendation_Tutor REFERENCES dbo.Tutor(tutor_id),
-        course_id          int NOT NULL CONSTRAINT FK_Study_Recommendation_Course REFERENCES dbo.Course(course_id),
-        topic_id           int NULL CONSTRAINT FK_Study_Recommendation_Topic REFERENCES dbo.Course_Topic(topic_id),
-        kind               varchar(20) NOT NULL,
-        message            nvarchar(1000) NULL,
-        status             varchar(20) NOT NULL CONSTRAINT DF_Study_Recommendation_status DEFAULT ('Pending'),
-        created_at         datetime2(0) NOT NULL CONSTRAINT DF_Study_Recommendation_created DEFAULT (SYSUTCDATETIME()),
-        responded_at       datetime2(0) NULL,
-        CONSTRAINT CK_Study_Recommendation_kind CHECK (kind IN ('Practice','Revision','PlanChange','Feedback')),
-        CONSTRAINT CK_Study_Recommendation_status CHECK (status IN ('Pending','Accepted','Dismissed')),
-        CONSTRAINT CK_Study_Recommendation_content CHECK
-            ((kind IN ('Practice','Revision') AND topic_id IS NOT NULL)
-             OR (kind IN ('PlanChange','Feedback') AND message IS NOT NULL))
-    );
-    CREATE INDEX IX_Study_Recommendation_student ON dbo.Study_Recommendation(student_id, status);
-END;
-
--- Self-study only. This is never attendance and never marks a topic as taught.
-IF OBJECT_ID('dbo.Study_Task') IS NULL
-BEGIN
-    CREATE TABLE dbo.Study_Task
-    (
-        study_task_id             int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Study_Task PRIMARY KEY,
-        student_id                int NOT NULL CONSTRAINT FK_Study_Task_Student REFERENCES dbo.Student(student_id),
-        course_id                 int NOT NULL CONSTRAINT FK_Study_Task_Course REFERENCES dbo.Course(course_id),
-        topic_id                  int NOT NULL CONSTRAINT FK_Study_Task_Topic REFERENCES dbo.Course_Topic(topic_id),
-        activity                  varchar(20) NOT NULL,
-        task_date                 date NOT NULL,
-        minutes                   int NOT NULL,
-        priority                  varchar(10) NOT NULL,
-        status                    varchar(20) NOT NULL CONSTRAINT DF_Study_Task_status DEFAULT ('Pending'),
-        reason                    nvarchar(300) NOT NULL,
-        is_fixed                  bit NOT NULL CONSTRAINT DF_Study_Task_fixed DEFAULT (0),
-        rescheduled_from_task_id  int NULL CONSTRAINT FK_Study_Task_Previous REFERENCES dbo.Study_Task(study_task_id),
-        recommendation_id         int NULL CONSTRAINT FK_Study_Task_Recommendation
-                                      REFERENCES dbo.Study_Recommendation(recommendation_id),
-        created_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_created DEFAULT (SYSUTCDATETIME()),
-        completed_at              datetime2(0) NULL,
-        updated_at                datetime2(0) NOT NULL CONSTRAINT DF_Study_Task_updated DEFAULT (SYSUTCDATETIME()),
-        CONSTRAINT CK_Study_Task_activity CHECK (activity IN ('Study','Practice','Revision')),
-        CONSTRAINT CK_Study_Task_priority CHECK (priority IN ('High','Medium','Low')),
-        CONSTRAINT CK_Study_Task_minutes CHECK (minutes BETWEEN 1 AND 480),
-        CONSTRAINT CK_Study_Task_status CHECK (status IN ('Pending','Completed','Rescheduled','Removed')),
-        CONSTRAINT CK_Study_Task_completed CHECK
-            ((status = 'Completed' AND completed_at IS NOT NULL) OR (status <> 'Completed' AND completed_at IS NULL))
-    );
-    CREATE INDEX IX_Study_Task_student ON dbo.Study_Task(student_id, task_date);
-    -- The same topic cannot be planned twice on one day.
-    CREATE UNIQUE INDEX UX_Study_Task_live ON dbo.Study_Task(student_id, topic_id, task_date)
-        WHERE status IN ('Pending','Completed');
-END;
-
-DECLARE @name sysname, @definition nvarchar(max);
-SELECT @name = name, @definition = definition FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
-IF @name IS NOT NULL AND @definition NOT LIKE '%''StudyReminder''%'
-BEGIN
-    DECLARE @sql nvarchar(max) =
-        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
-        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
-        N' CHECK (' + @definition + N' OR [notification_type]=''StudyReminder'' OR [notification_type]=''StudyRecommendation'');';
-    EXEC sys.sp_executesql @sql;
-END;
-
-COMMIT TRANSACTION;
-PRINT N'Study plan tables are ready.';
-
-/* Tutor monitoring and supervision. Run once on HouseofTutorDb (safe to run again).
-   Run after ManualScheduling.sql.
-   Adds two tables and one notification type. No existing data is changed. */
-SET QUOTED_IDENTIFIER ON;   -- needed for the filtered index
-SET ANSI_NULLS ON;
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-BEGIN TRANSACTION;
-
-IF OBJECT_ID('dbo.Tutor_Monitoring') IS NULL
-BEGIN
-    CREATE TABLE dbo.Tutor_Monitoring
-    (
-        monitoring_id       int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring PRIMARY KEY,
-        tutor_id            int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Tutor REFERENCES dbo.Tutor(tutor_id),
-        started_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_Admin REFERENCES dbo.Users(user_id),
-        reason              varchar(80) NOT NULL,
-        description         nvarchar(2000) NOT NULL,
-        priority            varchar(10) NOT NULL CONSTRAINT DF_Tutor_Monitoring_priority DEFAULT ('Medium'),
-        start_date          date NOT NULL,
-        end_date            date NULL,
-        status              varchar(20) NOT NULL CONSTRAINT DF_Tutor_Monitoring_status DEFAULT ('Active'),
-        resolution          nvarchar(2000) NULL,
-        resolved_at         datetime2(0) NULL,
-        created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_created DEFAULT (SYSUTCDATETIME()),
-        updated_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_updated DEFAULT (SYSUTCDATETIME()),
-        CONSTRAINT CK_Tutor_Monitoring_status CHECK (status IN ('Active','UnderReview','Cleared','Suspended')),
-        CONSTRAINT CK_Tutor_Monitoring_priority CHECK (priority IN ('Low','Medium','High')),
-        CONSTRAINT CK_Tutor_Monitoring_dates CHECK (end_date IS NULL OR end_date >= start_date),
-        CONSTRAINT CK_Tutor_Monitoring_resolved CHECK
-            ((status = 'Cleared' AND resolved_at IS NOT NULL AND resolution IS NOT NULL)
-             OR (status <> 'Cleared' AND resolved_at IS NULL AND resolution IS NULL))
-    );
-    CREATE INDEX IX_Tutor_Monitoring_tutor ON dbo.Tutor_Monitoring(tutor_id, created_at);
-    -- One open case per tutor; cleared cases stay as history.
-    CREATE UNIQUE INDEX UX_Tutor_Monitoring_open ON dbo.Tutor_Monitoring(tutor_id) WHERE status <> 'Cleared';
-END;
-
-IF OBJECT_ID('dbo.Tutor_Monitoring_History') IS NULL
-BEGIN
-    CREATE TABLE dbo.Tutor_Monitoring_History
-    (
-        history_id          int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Tutor_Monitoring_History PRIMARY KEY,
-        monitoring_id       int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_Case REFERENCES dbo.Tutor_Monitoring(monitoring_id),
-        entry_type          varchar(20) NOT NULL,
-        previous_status     varchar(20) NULL,
-        new_status          varchar(20) NULL,
-        details             nvarchar(2500) NOT NULL,
-        changed_by_user_id  int NOT NULL CONSTRAINT FK_Tutor_Monitoring_History_User REFERENCES dbo.Users(user_id),
-        created_at          datetime2(0) NOT NULL CONSTRAINT DF_Tutor_Monitoring_History_created DEFAULT (SYSUTCDATETIME()),
-        CONSTRAINT CK_Tutor_Monitoring_History_type CHECK
-            (entry_type IN ('Started','StatusChange','Note','Edited','ProfileChange'))
-    );
-    CREATE INDEX IX_Tutor_Monitoring_History_case ON dbo.Tutor_Monitoring_History(monitoring_id, created_at);
-END;
-
-DECLARE @name sysname, @definition nvarchar(max);
-SELECT @name = name, @definition = definition FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
-IF @name IS NOT NULL AND @definition NOT LIKE '%''TutorMonitoring''%'
-BEGIN
-    DECLARE @sql nvarchar(max) =
-        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
-        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
-        N' CHECK (' + @definition + N' OR [notification_type]=''TutorMonitoring'');';
-    EXEC sys.sp_executesql @sql;
-END;
-
-COMMIT TRANSACTION;
-
---new queries
--- Requests to study one topic of a course. Safe to run more than once. No existing row is changed.
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-BEGIN TRANSACTION;
-
-IF OBJECT_ID('dbo.Topic_Study_Request') IS NULL
-CREATE TABLE dbo.Topic_Study_Request (
-    topic_request_id int IDENTITY(1,1) PRIMARY KEY,
-    student_id       int NOT NULL REFERENCES dbo.Student(student_id),
-    tutor_id         int NOT NULL REFERENCES dbo.Tutor(tutor_id),
-    course_id        int NOT NULL REFERENCES dbo.Course(course_id),
-    topic_id         int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
-    level            varchar(20) NOT NULL,
-    problem          nvarchar(1000) NULL,
-    sessions         int NOT NULL CHECK (sessions BETWEEN 1 AND 8),   -- one hour each
-    hourly_rate      decimal(10,2) NOT NULL,                          -- fixed when sent
-    fee_multiplier   decimal(4,2) NOT NULL,
-    estimated_fee    decimal(10,2) NOT NULL,
-    status           varchar(10) NOT NULL
-        CHECK (status IN ('Pending','Suggested','Accepted','Rejected','Cancelled','Expired')),
-    reason           nvarchar(500) NULL,                              -- rejection or tutor's note
-    request_group_id int NULL REFERENCES dbo.Request_Group(request_group_id),  -- the booked classes
-    created_at       datetime2(0) NOT NULL,                           -- UTC
-    responded_at     datetime2(0) NULL
-);
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Topic_Study_Request_Open')
-CREATE UNIQUE INDEX UX_Topic_Study_Request_Open ON dbo.Topic_Study_Request(student_id, topic_id)
-    WHERE status IN ('Pending','Suggested');
-
-IF OBJECT_ID('dbo.Topic_Study_Session') IS NULL
-CREATE TABLE dbo.Topic_Study_Session (
-    session_id       int IDENTITY(1,1) PRIMARY KEY,
-    topic_request_id int NOT NULL REFERENCES dbo.Topic_Study_Request(topic_request_id) ON DELETE CASCADE,
-    class_date       date NOT NULL,
-    time             varchar(20) NOT NULL,
-    is_suggestion    bit NOT NULL DEFAULT 0                           -- 1: offered by the tutor
-);
-
--- The Notification table only accepts listed types: add the one for topic study.
-DECLARE @name sysname, @definition nvarchar(max);
-SELECT @name = name, @definition = definition FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
-IF @name IS NOT NULL AND @definition NOT LIKE '%''TopicStudy''%'
-BEGIN
-    DECLARE @sql nvarchar(max) =
-        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
-        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
-        N' CHECK (' + @definition + N' OR [notification_type]=''TopicStudy'');';
-    EXEC sys.sp_executesql @sql;
-END;
-
-COMMIT TRANSACTION;
-PRINT N'Topic study requests are ready.';
 GO
 
+-- Settings the API needs before it can start.
+INSERT INTO dbo.Academic_Setting (setting_id, weak_threshold, strong_threshold, trend_margin, deadline_reminder_hours, retake_policy)
+VALUES (1, 50, 75, 5, 24, 'Best');
 
+INSERT INTO dbo.App_Setting (setting_id, tutors_per_lt_room, students_per_group, attendance_auto_accept_days, max_radius_km,
+    extended_fee_multiplier, quiz_pass_percentage, reminder_lead_minutes)
+VALUES (1, 3, 10, 3, 50, 2, 50, 15);
 
--- Topic-wise feedback between tutor and student. Safe to run more than once.
-IF OBJECT_ID('dbo.Topic_Feedback') IS NULL
-CREATE TABLE dbo.Topic_Feedback (
-    topic_feedback_id int IDENTITY(1,1) PRIMARY KEY,
-    student_id  int NOT NULL REFERENCES dbo.Student(student_id),
-    tutor_id    int NOT NULL REFERENCES dbo.Tutor(tutor_id),
-    course_id   int NOT NULL REFERENCES dbo.Course(course_id),
-    topic_id    int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
-    class_kind  varchar(10) NOT NULL CHECK (class_kind IN ('Individual','Group','Makeup')),
-    class_id    int NOT NULL,          -- attendance / group class / make-up class id, by kind
-    class_date  date NOT NULL,
-    feedback_by varchar(10) NOT NULL CHECK (feedback_by IN ('Student','Tutor')),
-    rating      int NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    comment     varchar(255) NOT NULL,
-    feedback_date datetime NOT NULL,   -- UTC, as in Feedback
-    CONSTRAINT UX_Topic_Feedback UNIQUE (class_kind, class_id, topic_id, student_id, feedback_by)
-);
-GO
-
--- The Notification table only accepts listed types: add the one for topic feedback.
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-DECLARE @name sysname, @definition nvarchar(max);
-SELECT @name = name, @definition = definition FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
-IF @name IS NOT NULL AND @definition NOT LIKE '%''TopicFeedback''%'
-BEGIN
-    DECLARE @sql nvarchar(max) =
-        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
-        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
-        N' CHECK (' + @definition + N' OR [notification_type]=''TopicFeedback'');';
-    SET XACT_ABORT ON;
-    BEGIN TRANSACTION;
-    EXEC sys.sp_executesql @sql;
-    COMMIT TRANSACTION;
-END;
-GO
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
--- Topics the tutor chose for a one-to-one make-up. Safe to run more than once. No existing table or row is changed.
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-SET NOCOUNT ON;
-
-IF OBJECT_ID('dbo.Request_Makeup_Topic') IS NULL
-CREATE TABLE dbo.Request_Makeup_Topic (
-    request_id int NOT NULL REFERENCES dbo.Request(request_id) ON DELETE CASCADE,  -- the make-up class
-    topic_id   int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
-    PRIMARY KEY (request_id, topic_id)
-);
-PRINT N'One-to-one make-up topics are ready.';
-GO
-
--- Corrects three tutors saved with Saddar, Rawalpindi coordinates (33.5973, 73.0479)
--- although their location is a different area. New points are approximate area centres.
--- Safe to run more than once: a row is changed only while it still has the old point.
---
--- Note: tutor 4 has a teaching radius of 0, so after this they no longer appear in the
--- visiting search of a student in Saddar.
-
-SELECT tutor_id, location, Latitude, Longitude, radius
-FROM Tutor WHERE tutor_id IN (1, 4, 14);
-
-UPDATE t
-SET t.Latitude = v.NewLat,
-    t.Longitude = v.NewLng
-FROM Tutor t
-JOIN (VALUES
-    (4,  'F-10, Islamabad',           33.695, 73.010),
-    (1,  'Satellite Town, Rawalpindi', 33.640, 73.063),
-    (14, 'Rehmanabad, Rawalpindi',     33.631, 73.068)
-) AS v (TutorId, Area, NewLat, NewLng)
-    ON t.tutor_id = v.TutorId AND t.location = v.Area
-WHERE ABS(t.Latitude - 33.5973) < 0.00001
-  AND ABS(t.Longitude - 73.0479) < 0.00001;
-
-SELECT tutor_id, location, Latitude, Longitude, radius
-FROM Tutor WHERE tutor_id IN (1, 4, 14);
-GO
-
-
-
-
-
-
-
-select * from Users
-select * from Student
-select * from Tutor
-select * from Course
-select * from Student_Favourite_tutor
-SELECT * FROM rEQUEST WHERE CLASS_DATE ='2027-1-4';
-
--- Restricting one course of a tutor. Safe to run more than once. No existing row is changed.
-SET QUOTED_IDENTIFIER ON;
-SET ANSI_NULLS ON;
-SET NOCOUNT ON;
-SET XACT_ABORT ON;
-BEGIN TRANSACTION;
-
-IF OBJECT_ID('dbo.Course_Restriction') IS NULL
-CREATE TABLE dbo.Course_Restriction (
-    restriction_id     int IDENTITY(1,1) PRIMARY KEY,
-    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
-    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
-    source             varchar(10) NOT NULL CHECK (source IN ('Automatic','Manual')),
-    reason             nvarchar(1000) NOT NULL,
-    start_at           datetime2(0) NOT NULL,      -- all times here are UTC
-    end_at             datetime2(0) NULL,          -- NULL: until the Admin restores it
-    ended_at           datetime2(0) NULL,          -- NULL: still in force
-    end_type           varchar(10) NULL CHECK (end_type IN ('Restored','Expired')),
-    ended_by_user_id   int NULL,
-    end_note           nvarchar(1000) NULL,
-    created_by_user_id int NULL,                   -- NULL: the system
-    average_rating     decimal(3,2) NULL,          -- figures when it was applied
-    rating_count       int NOT NULL DEFAULT 0,
-    complaint_count    int NOT NULL DEFAULT 0,
-    request_status     varchar(10) NULL CHECK (request_status IN ('Pending','MoreInfo','Rejected','Approved')),
-    request_message    nvarchar(1000) NULL,        -- the tutor's restoration request
-    request_reply      nvarchar(1000) NULL,        -- the Admin's answer
-    requested_at       datetime2(0) NULL
-);
-
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Course_Restriction_Open')
-CREATE UNIQUE INDEX UX_Course_Restriction_Open ON dbo.Course_Restriction(tutor_id, course_id) WHERE ended_at IS NULL;
-
-IF OBJECT_ID('dbo.Course_Restriction_History') IS NULL
-CREATE TABLE dbo.Course_Restriction_History (
-    history_id         int IDENTITY(1,1) PRIMARY KEY,
-    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
-    action             varchar(30) NOT NULL,
-    details            nvarchar(2000) NOT NULL,
-    changed_by_user_id int NULL,
-    created_at         datetime2(0) NOT NULL
-);
-
-IF OBJECT_ID('dbo.Course_Restriction_Setting') IS NULL
-CREATE TABLE dbo.Course_Restriction_Setting (
-    setting_id         tinyint NOT NULL PRIMARY KEY CHECK (setting_id = 1),
-    auto_enabled       bit NOT NULL,
-    min_feedback       int NOT NULL,
-    min_rating         decimal(3,2) NOT NULL,
-    feedback_days      int NOT NULL,
-    failures_needed    int NOT NULL,
-    days_between       int NOT NULL,
-    min_complaints     int NOT NULL,
-    complaint_days     int NOT NULL,
-    restriction_days   int NULL,                   -- NULL: until the Admin restores it
-    updated_by_user_id int NULL,
-    updated_at         datetime2(0) NULL
-);
-IF NOT EXISTS (SELECT 1 FROM dbo.Course_Restriction_Setting)
-INSERT dbo.Course_Restriction_Setting (setting_id, auto_enabled, min_feedback, min_rating, feedback_days,
+INSERT INTO dbo.Course_Restriction_Setting (setting_id, auto_enabled, min_feedback, min_rating, feedback_days,
     failures_needed, days_between, min_complaints, complaint_days, restriction_days)
 VALUES (1, 0, 5, 2.5, 90, 2, 7, 2, 90, 30);
 
-IF OBJECT_ID('dbo.Course_Performance_Check') IS NULL
-CREATE TABLE dbo.Course_Performance_Check (
-    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
-    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
-    fail_count         int NOT NULL,
-    last_failed_at     datetime2(0) NULL,
-    evidence_since     datetime2(0) NULL,          -- older evidence is not counted again
-    PRIMARY KEY (tutor_id, course_id)
-);
+INSERT INTO dbo.Tutor_Performance_Setting (setting_id, started_on, grace_minutes, window_days, response_days,
+    absence_warning, absence_official, absence_review, late_warning, late_official,
+    min_feedback, min_rating, min_complaints, improvement_days)
+VALUES (1, CAST(GETDATE() AS date), 10, 30, 3, 2, 3, 4, 3, 5, 5, 2.50, 2, 30);
+GO
 
-IF OBJECT_ID('dbo.Course_Restriction_Stay') IS NULL
-CREATE TABLE dbo.Course_Restriction_Stay (
-    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
-    student_id         int NOT NULL REFERENCES dbo.Student(student_id),
-    created_at         datetime2(0) NOT NULL,
-    PRIMARY KEY (restriction_id, student_id)
-);
+-- First Admin account. Change this password after the first login.
+INSERT INTO dbo.Users (full_name, email, phone, cnic, password, role, account_status)
+VALUES ('Admin', 'admin@gmail.com', 'Admin', 'Admin', 'Admin@123', 'Admin', 'Active');
+GO
 
-IF COL_LENGTH('dbo.Complaint', 'is_upheld') IS NULL
-    ALTER TABLE dbo.Complaint ADD is_upheld bit NOT NULL CONSTRAINT DF_Complaint_is_upheld DEFAULT 0;
-IF COL_LENGTH('dbo.Complaint', 'is_serious') IS NULL
-    ALTER TABLE dbo.Complaint ADD is_serious bit NOT NULL CONSTRAINT DF_Complaint_is_serious DEFAULT 0;
+-- Courses. The last three have no fee range until the Admin sets one.
+INSERT INTO dbo.Course (course_title, standard_duration_weeks, standard_classes_per_week, is_programming,
+    visiting_admin_set_min_hourly_rate, visiting_admin_set_max_hourly_rate,
+    non_visiting_admin_set_min_hourly_rate, non_visiting_admin_set_max_hourly_rate)
+VALUES
+    ('Math',                         16, 1, 0, 700, 900, 600, 800),
+    ('Software engineering',         16, 1, 0, 750, 950, 600, 800),
+    ('Physic',                       16, 1, 0, 600, 750, 450, 650),
+    ('OOP',                          16, 1, 1, 800, 950, 750, 900),
+    ('Programming fundamental',      16, 1, 1, 750, 950, 650, 850),
+    ('COAL',                         16, 1, 1, 650, 850, 550, 700),
+    ('Data structure and algorithm', 16, 1, 1, 650, 800, 550, 700),
+    ('Web engineering',              16, 1, 1, 700, 900, 600, 800),
+    ('Linear Algebra',               16, 1, 0, 550, 700, 450, 650),
+    ('English',                      16, 1, 0, NULL, NULL, NULL, NULL),
+    ('Computer Architecture',        16, 1, 0, NULL, NULL, NULL, NULL),
+    ('Artificial Intelligence',      16, 1, 0, NULL, NULL, NULL, NULL);
+GO
 
--- The Notification table only accepts listed types: add the one for course restrictions.
-DECLARE @name sysname, @definition nvarchar(max);
-SELECT @name = name, @definition = definition FROM sys.check_constraints
-WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
-IF @name IS NOT NULL AND @definition NOT LIKE '%''CourseRestriction''%'
-BEGIN
-    DECLARE @sql nvarchar(max) =
-        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
-        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
-        N' CHECK (' + @definition + N' OR [notification_type]=''CourseRestriction'');';
-    EXEC sys.sp_executesql @sql;
-END;
+-- Topics find their course by title, so they do not depend on course IDs.
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Software Engineering', 'Understanding the fundamentals, principles, objectives, and importance of software engineering.', 1),
+    ('Software Development Life Cycle (SDLC)', 'Study of different phases of software development including planning, analysis, design, implementation, testing, and maintenance.', 2),
+    ('Software Process Models', 'Understanding Waterfall, Incremental, Spiral, Prototype, V-Model, and Agile development models.', 3),
+    ('Requirements Engineering', 'Learning requirement gathering, analysis, documentation, validation, and management techniques.', 4),
+    ('Software Requirement Specification (SRS)', 'Understanding the structure, components, functional requirements, and non-functional requirements of SRS documents.', 5),
+    ('Software Design Principles', 'Study of abstraction, modularity, cohesion, coupling, encapsulation, and other software design principles.', 6),
+    ('Unified Modeling Language (UML)', 'Learning UML diagrams including use case, class, sequence, activity, and state diagrams.', 7),
+    ('Software Architecture', 'Understanding software architecture styles, architectural patterns, layered architecture, and client-server architecture.', 8),
+    ('Object-Oriented Software Engineering', 'Study of object-oriented concepts including classes, objects, inheritance, polymorphism, abstraction, and encapsulation.', 9),
+    ('Software Testing Fundamentals', 'Understanding software testing principles, testing levels, test cases, and testing techniques.', 10),
+    ('Unit Testing and Integration Testing', 'Learning unit testing, integration testing, test-driven development, and testing individual software components.', 11),
+    ('System Testing and Acceptance Testing', 'Study of system testing, acceptance testing, regression testing, and validation techniques.', 12),
+    ('Software Quality Assurance', 'Understanding software quality standards, quality control, quality assurance, and software reliability.', 13),
+    ('Software Project Management', 'Learning project planning, scheduling, cost estimation, resource allocation, and project monitoring.', 14),
+    ('Agile Software Development', 'Understanding Agile principles, Scrum framework, sprints, product backlog, and team collaboration.', 15),
+    ('Software Maintenance and Evolution', 'Study of corrective, adaptive, perfective, and preventive software maintenance.', 16),
+    ('Software Configuration Management', 'Understanding version control, Git, change management, configuration identification, and release management.', 17),
+    ('Software Risk Management', 'Identifying, analyzing, prioritizing, and managing risks during software development projects.', 18),
+    ('Software Metrics and Estimation', 'Learning software measurement, function points, LOC, productivity metrics, and effort estimation techniques.', 19),
+    ('DevOps and Software Deployment', 'Understanding continuous integration, continuous delivery, deployment pipelines, and software release processes.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Software engineering';
+GO
 
-COMMIT TRANSACTION;
-PRINT N'Course restrictions are ready.';
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Mathematics', 'Understanding fundamental mathematical concepts, principles, and their applications in engineering and computing.', 1),
+    ('Set Theory and Operations', 'Study of sets, subsets, union, intersection, complement, Cartesian products, and set operations.', 2),
+    ('Relations and Functions', 'Understanding relations, types of functions, domain, range, composition, and inverse functions.', 3),
+    ('Logic and Propositions', 'Study of propositional logic, logical operators, truth tables, tautologies, contradictions, and logical equivalence.', 4),
+    ('Matrices and Matrix Operations', 'Learning matrix types, addition, subtraction, multiplication, transpose, and inverse of matrices.', 5),
+    ('Determinants and Linear Equations', 'Understanding determinants, properties of determinants, and solving systems of linear equations.', 6),
+    ('Vectors and Vector Operations', 'Study of vectors, vector addition, scalar multiplication, dot product, and cross product.', 7),
+    ('Limits and Continuity', 'Understanding limits, one-sided limits, continuity, discontinuity, and their mathematical applications.', 8),
+    ('Differentiation', 'Learning derivatives, differentiation rules, chain rule, product rule, quotient rule, and applications.', 9),
+    ('Applications of Derivatives', 'Study of maxima, minima, rate of change, optimization, and curve analysis using derivatives.', 10),
+    ('Integration', 'Understanding indefinite and definite integration, integration rules, substitution, and integration by parts.', 11),
+    ('Applications of Integration', 'Learning applications of integration including area under curves and evaluation of mathematical problems.', 12),
+    ('Differential Equations', 'Study of ordinary differential equations, order, degree, and methods for solving first-order differential equations.', 13),
+    ('Probability Theory', 'Understanding probability rules, conditional probability, independent events, and Bayes theorem.', 14),
+    ('Statistics and Data Analysis', 'Learning mean, median, mode, variance, standard deviation, and interpretation of statistical data.', 15),
+    ('Permutations and Combinations', 'Study of counting principles, factorials, permutations, combinations, and their applications.', 16),
+    ('Discrete Mathematics', 'Understanding discrete structures, mathematical reasoning, sequences, and mathematical applications in computing.', 17),
+    ('Graph Theory', 'Study of graphs, vertices, edges, paths, cycles, trees, and graph applications in computer science.', 18),
+    ('Boolean Algebra', 'Understanding Boolean expressions, Boolean laws, logical simplification, and applications in digital systems.', 19),
+    ('Numerical Methods', 'Learning numerical solutions, approximation techniques, error analysis, and numerical methods for mathematical problems.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Math';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Physics', 'Understanding fundamental concepts, branches, and applications of physics.', 1),
+    ('Physical Quantities and Measurements', 'Study of physical quantities, SI units, dimensions, and measurement systems.', 2),
+    ('Vectors and Scalars', 'Understanding scalar and vector quantities, vector addition, and resolution.', 3),
+    ('Motion and Kinematics', 'Study of displacement, velocity, acceleration, and equations of motion.', 4),
+    ('Newton Laws of Motion', 'Understanding Newton first, second, and third laws of motion.', 5),
+    ('Work, Energy and Power', 'Study of work, kinetic energy, potential energy, and power.', 6),
+    ('Momentum and Collisions', 'Understanding linear momentum, impulse, and elastic and inelastic collisions.', 7),
+    ('Circular Motion', 'Study of angular velocity, centripetal force, and circular motion.', 8),
+    ('Gravitation', 'Understanding gravitational force, gravitational field, and planetary motion.', 9),
+    ('Simple Harmonic Motion', 'Study of oscillations, frequency, time period, and amplitude.', 10),
+    ('Waves and Sound', 'Understanding wave motion, wave properties, sound waves, and Doppler effect.', 11),
+    ('Heat and Thermodynamics', 'Study of temperature, heat transfer, laws of thermodynamics, and thermal energy.', 12),
+    ('Electrostatics', 'Understanding electric charges, electric fields, electric potential, and Coulombs law.', 13),
+    ('Current Electricity', 'Study of electric current, resistance, voltage, power, and Ohms law.', 14),
+    ('Magnetism', 'Understanding magnetic fields, magnetic forces, and electromagnetic effects.', 15),
+    ('Electromagnetic Induction', 'Study of Faradays law, Lenz law, and induced electromotive force.', 16),
+    ('Optics and Light', 'Understanding reflection, refraction, lenses, mirrors, and optical instruments.', 17),
+    ('Modern Physics', 'Introduction to quantum physics, atomic structure, and photoelectric effect.', 18),
+    ('Nuclear Physics', 'Study of radioactivity, nuclear reactions, fission, and fusion.', 19),
+    ('Semiconductor Physics', 'Understanding conductors, insulators, semiconductors, diodes, and transistors.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Physic';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Object-Oriented Programming', 'Understanding OOP concepts, programming approaches, and object-oriented principles.', 1),
+    ('Classes and Objects', 'Learning class creation, object initialization, attributes, and methods.', 2),
+    ('Constructors and Destructors', 'Understanding default constructors, parameterized constructors, copy constructors, and destructors.', 3),
+    ('Encapsulation and Data Hiding', 'Study of encapsulation, access modifiers, and protecting class data.', 4),
+    ('Inheritance', 'Understanding single, multiple, multilevel, hierarchical, and hybrid inheritance.', 5),
+    ('Polymorphism', 'Learning compile-time and runtime polymorphism and method overriding.', 6),
+    ('Abstraction', 'Understanding abstract classes, interfaces, and abstraction techniques.', 7),
+    ('Function and Operator Overloading', 'Study of function overloading and operator overloading.', 8),
+    ('Static Members', 'Understanding static variables, static methods, and class-level members.', 9),
+    ('Friend Functions and Classes', 'Learning friend functions and friend classes with practical examples.', 10),
+    ('Association, Aggregation and Composition', 'Understanding relationships between objects and classes.', 11),
+    ('Virtual Functions', 'Study of virtual functions, pure virtual functions, and dynamic binding.', 12),
+    ('Exception Handling', 'Learning try, catch, throw, and handling runtime errors.', 13),
+    ('File Handling', 'Understanding file reading, writing, opening, and closing operations.', 14),
+    ('Templates and Generic Programming', 'Study of function templates and class templates.', 15),
+    ('Pointers and Dynamic Memory Allocation', 'Understanding pointers, memory management, and dynamic allocation.', 16),
+    ('Object-Oriented Design Principles', 'Learning SOLID principles and reusable object-oriented design.', 17),
+    ('UML Class Diagrams', 'Understanding class diagrams, relationships, and object-oriented modeling.', 18),
+    ('Design Patterns', 'Introduction to Singleton, Factory, Observer, and other common design patterns.', 19),
+    ('OOP Practical Projects', 'Applying OOP concepts to develop real-world object-oriented applications.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'OOP';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Programming', 'Understanding programming languages, algorithms, and problem-solving fundamentals.', 1),
+    ('Introduction to Algorithms and Flowcharts', 'Learning algorithms, pseudocode, and flowchart symbols.', 2),
+    ('Variables and Data Types', 'Understanding variables, constants, primitive data types, and type conversion.', 3),
+    ('Input and Output Operations', 'Learning how to accept user input and display program output.', 4),
+    ('Operators and Expressions', 'Study of arithmetic, relational, logical, assignment, and bitwise operators.', 5),
+    ('Conditional Statements', 'Understanding if, if-else, nested if, and switch statements.', 6),
+    ('Loops and Iteration', 'Learning for, while, and do-while loops.', 7),
+    ('Nested Loops and Patterns', 'Understanding nested loops and generating different programming patterns.', 8),
+    ('Functions and Modular Programming', 'Learning function declaration, definition, calling, and modular programming.', 9),
+    ('Function Parameters and Return Values', 'Understanding arguments, parameters, return types, and passing values.', 10),
+    ('Arrays', 'Study of one-dimensional and multidimensional arrays.', 11),
+    ('Strings and String Operations', 'Understanding string manipulation, searching, and common string functions.', 12),
+    ('Pointers and References', 'Introduction to memory addresses, pointers, and references.', 13),
+    ('Structures and Enumerations', 'Learning user-defined data types, structures, and enumerations.', 14),
+    ('Recursion', 'Understanding recursive functions and solving problems using recursion.', 15),
+    ('File Input and Output', 'Learning basic file handling and data storage operations.', 16),
+    ('Debugging and Error Handling', 'Understanding syntax, logical, and runtime errors and debugging techniques.', 17),
+    ('Searching and Sorting Basics', 'Learning linear search, binary search, and basic sorting techniques.', 18),
+    ('Problem Solving Techniques', 'Applying logical thinking and programming concepts to solve computational problems.', 19),
+    ('Programming Practical Projects', 'Developing small programming applications using fundamental programming concepts.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Programming fundamental';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Computer Organization and Assembly Language', 'Understanding computer organization, architecture, and assembly language fundamentals.', 1),
+    ('Computer Number Systems', 'Study of binary, decimal, octal, hexadecimal systems, and conversions.', 2),
+    ('Binary Arithmetic and Logic Operations', 'Understanding binary addition, subtraction, multiplication, division, and logical operations.', 3),
+    ('Data Representation and Storage', 'Learning signed numbers, unsigned numbers, character representation, and data storage.', 4),
+    ('Boolean Algebra and Logic Gates', 'Study of Boolean expressions, logic gates, and digital logic operations.', 5),
+    ('Basic Computer Organization', 'Understanding CPU, memory, input devices, output devices, and system buses.', 6),
+    ('CPU Registers and Instruction Cycle', 'Learning processor registers, fetch, decode, and execute cycles.', 7),
+    ('Introduction to Assembly Language', 'Understanding assembly language syntax, instructions, and programming structure.', 8),
+    ('Assembly Language Instructions', 'Study of data movement, arithmetic, logical, and control instructions.', 9),
+    ('Addressing Modes', 'Understanding immediate, direct, indirect, register, and indexed addressing modes.', 10),
+    ('Memory Organization', 'Study of memory hierarchy, RAM, ROM, cache, and memory addressing.', 11),
+    ('Stack and Stack Operations', 'Understanding stack memory, PUSH, POP, and stack-based operations.', 12),
+    ('Procedures and Subroutines', 'Learning procedure declaration, calling conventions, and returning from procedures.', 13),
+    ('Conditional and Unconditional Jumps', 'Understanding jump instructions, branching, and decision-making in assembly language.', 14),
+    ('Loops in Assembly Language', 'Learning loop instructions and implementing iterative operations.', 15),
+    ('Interrupts and Input Output Operations', 'Understanding hardware interrupts, software interrupts, and I/O communication.', 16),
+    ('Assembly Language Arrays and Strings', 'Learning array processing and string manipulation in assembly language.', 17),
+    ('Macros and Modular Assembly Programming', 'Understanding macros, reusable code, and modular assembly programming.', 18),
+    ('Processor Architecture and Instruction Formats', 'Study of instruction formats, processor components, and execution mechanisms.', 19),
+    ('Assembly Language Practical Projects', 'Applying assembly language concepts to develop practical low-level programs.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'COAL';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Data Structures and Algorithms', 'Understanding data structures, algorithms, and their importance in programming.', 1),
+    ('Algorithm Analysis and Complexity', 'Learning time complexity, space complexity, Big O, Big Omega, and Big Theta notation.', 2),
+    ('Arrays and Array Operations', 'Study of array traversal, insertion, deletion, searching, and updating.', 3),
+    ('Linked Lists', 'Understanding singly linked lists, doubly linked lists, and circular linked lists.', 4),
+    ('Stacks and Stack Applications', 'Learning stack implementation using arrays and linked lists and its applications.', 5),
+    ('Queues and Queue Applications', 'Study of simple queues, circular queues, priority queues, and dequeues.', 6),
+    ('Recursion and Backtracking', 'Understanding recursive algorithms and backtracking problem-solving techniques.', 7),
+    ('Searching Algorithms', 'Learning linear search, binary search, and other searching techniques.', 8),
+    ('Sorting Algorithms', 'Study of bubble sort, selection sort, insertion sort, merge sort, and quick sort.', 9),
+    ('Trees and Binary Trees', 'Understanding tree terminology, binary trees, and tree traversal techniques.', 10),
+    ('Binary Search Trees', 'Learning BST insertion, deletion, searching, and traversal operations.', 11),
+    ('AVL Trees and Balanced Trees', 'Understanding tree balancing, rotations, and AVL tree operations.', 12),
+    ('Heaps and Priority Queues', 'Study of min heaps, max heaps, heap operations, and heap sort.', 13),
+    ('Hashing and Hash Tables', 'Understanding hash functions, collision resolution, and hash table implementation.', 14),
+    ('Graphs and Graph Representation', 'Learning directed, undirected, weighted graphs, adjacency matrices, and adjacency lists.', 15),
+    ('Graph Traversal Algorithms', 'Study of breadth-first search and depth-first search algorithms.', 16),
+    ('Shortest Path Algorithms', 'Understanding Dijkstra algorithm, Bellman-Ford algorithm, and shortest path problems.', 17),
+    ('Minimum Spanning Trees', 'Learning Prim and Kruskal algorithms for minimum spanning trees.', 18),
+    ('Greedy and Dynamic Programming', 'Understanding greedy strategies, memoization, and dynamic programming techniques.', 19),
+    ('DSA Practical Problem Solving', 'Applying data structures and algorithms to solve real-world computational problems.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Data structure and algorithm';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Web Engineering', 'Understanding web engineering concepts, web applications, and development processes.', 1),
+    ('Internet and World Wide Web', 'Learning internet architecture, web protocols, browsers, servers, and web communication.', 2),
+    ('HTML Fundamentals', 'Understanding HTML structure, elements, tags, attributes, and document organization.', 3),
+    ('HTML Forms and Semantic Elements', 'Learning forms, input controls, validation, and semantic HTML elements.', 4),
+    ('CSS Fundamentals', 'Understanding selectors, properties, colors, backgrounds, borders, and styling.', 5),
+    ('CSS Layout and Responsive Design', 'Learning Flexbox, Grid, media queries, and responsive web layouts.', 6),
+    ('JavaScript Fundamentals', 'Understanding variables, data types, operators, conditions, loops, and functions.', 7),
+    ('DOM Manipulation', 'Learning DOM selection, modification, event handling, and dynamic page updates.', 8),
+    ('JavaScript Events and Validation', 'Understanding event handling, form validation, and interactive web applications.', 9),
+    ('Introduction to Frontend Frameworks', 'Understanding frontend frameworks, components, and reusable user interface development.', 10),
+    ('Backend Web Development', 'Learning server-side programming, request handling, and backend application architecture.', 11),
+    ('HTTP and Web Communication', 'Understanding HTTP methods, status codes, headers, requests, and responses.', 12),
+    ('Database Integration', 'Learning database connectivity, CRUD operations, and data management in web applications.', 13),
+    ('RESTful API Development', 'Understanding REST architecture, API endpoints, JSON, and HTTP methods.', 14),
+    ('Authentication and Authorization', 'Learning login systems, sessions, cookies, JWT, and access control.', 15),
+    ('Web Security Fundamentals', 'Understanding SQL injection, XSS, CSRF, HTTPS, and secure web development.', 16),
+    ('Web Application Testing', 'Learning functional testing, usability testing, compatibility testing, and debugging.', 17),
+    ('Version Control with Git and GitHub', 'Understanding repositories, commits, branches, merging, and collaboration.', 18),
+    ('Web Hosting and Deployment', 'Learning domain configuration, hosting, deployment, and web server management.', 19),
+    ('Web Engineering Practical Project', 'Developing a complete responsive web application using frontend and backend technologies.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Web engineering';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to English Language', 'Understanding the importance, structure, and basic elements of the English language.', 1),
+    ('Parts of Speech', 'Study of nouns, pronouns, verbs, adjectives, adverbs, prepositions, conjunctions, and interjections.', 2),
+    ('Sentence Structure', 'Learning sentence formation, subject, predicate, phrases, and clauses.', 3),
+    ('Types of Sentences', 'Understanding declarative, interrogative, imperative, and exclamatory sentences.', 4),
+    ('Tenses and Their Usage', 'Learning present, past, and future tenses and their different forms.', 5),
+    ('Active and Passive Voice', 'Understanding transformation of sentences between active and passive voice.', 6),
+    ('Direct and Indirect Speech', 'Learning reported speech and conversion of direct speech into indirect speech.', 7),
+    ('Articles and Determiners', 'Study of definite articles, indefinite articles, and determiners.', 8),
+    ('Prepositions and Conjunctions', 'Understanding correct usage of prepositions and conjunctions in sentences.', 9),
+    ('Vocabulary Building', 'Learning synonyms, antonyms, idioms, phrases, and commonly used English words.', 10),
+    ('Reading Comprehension', 'Developing reading skills, identifying main ideas, and understanding written passages.', 11),
+    ('Paragraph Writing', 'Learning paragraph organization, topic sentences, supporting details, and conclusions.', 12),
+    ('Essay Writing', 'Understanding essay structure, introduction, body paragraphs, and conclusion.', 13),
+    ('Letter and Application Writing', 'Learning formal and informal letters, applications, and professional correspondence.', 14),
+    ('Email and Report Writing', 'Understanding professional email formats and formal report writing.', 15),
+    ('Communication Skills', 'Developing verbal, non-verbal, interpersonal, and professional communication skills.', 16),
+    ('Listening Skills', 'Improving listening comprehension, understanding conversations, and identifying key information.', 17),
+    ('Speaking and Presentation Skills', 'Learning public speaking, presentation techniques, fluency, and pronunciation.', 18),
+    ('English Grammar and Punctuation', 'Understanding grammar rules, sentence correction, and punctuation marks.', 19),
+    ('Professional English Communication', 'Developing interview skills, workplace communication, and professional English writing.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'English';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Computer Architecture', 'Understanding computer architecture, organization, and basic computer system components.', 1),
+    ('Computer System Components', 'Study of CPU, memory, input devices, output devices, and system interconnections.', 2),
+    ('Instruction Set Architecture', 'Understanding instruction sets, instruction formats, and processor operations.', 3),
+    ('CPU Organization and Design', 'Learning CPU components, control unit, registers, and arithmetic logic unit.', 4),
+    ('Data Representation', 'Understanding binary numbers, signed numbers, floating-point representation, and character encoding.', 5),
+    ('Computer Arithmetic', 'Study of arithmetic operations, binary addition, subtraction, multiplication, and division.', 6),
+    ('Memory Hierarchy', 'Understanding registers, cache, main memory, and secondary storage.', 7),
+    ('Cache Memory Organization', 'Learning cache mapping, cache replacement policies, and cache performance.', 8),
+    ('Main Memory Organization', 'Understanding RAM, ROM, memory addressing, and memory modules.', 9),
+    ('Virtual Memory', 'Study of paging, segmentation, address translation, and virtual memory management.', 10),
+    ('Control Unit Design', 'Understanding hardwired control and microprogrammed control units.', 11),
+    ('Pipelining', 'Learning instruction pipelining, pipeline stages, hazards, and performance improvement.', 12),
+    ('Input and Output Organization', 'Understanding I/O devices, interfaces, and communication mechanisms.', 13),
+    ('Interrupts and DMA', 'Study of interrupts, direct memory access, and data transfer mechanisms.', 14),
+    ('Bus Architecture', 'Understanding data buses, address buses, control buses, and bus arbitration.', 15),
+    ('RISC and CISC Architectures', 'Comparing reduced instruction set and complex instruction set architectures.', 16),
+    ('Multiprocessor Systems', 'Understanding multiple processors, parallel processing, and system coordination.', 17),
+    ('Parallel Computer Architecture', 'Study of parallel computing, multicore processors, and parallel execution.', 18),
+    ('Performance Evaluation', 'Learning CPU performance metrics, execution time, throughput, and speedup.', 19),
+    ('Modern Computer Architecture', 'Exploring modern processor architectures, multicore systems, and hardware advancements.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Computer Architecture';
+GO
+
+INSERT INTO dbo.Course_Topic (course_id, topic_name, description, topic_order)
+SELECT c.course_id, v.topic_name, v.description, v.topic_order
+FROM dbo.Course c CROSS JOIN (VALUES
+    ('Introduction to Artificial Intelligence', 'Understanding AI concepts, history, applications, and intelligent systems.', 1),
+    ('Intelligent Agents', 'Learning agent architecture, rational agents, environments, and agent types.', 2),
+    ('Problem Solving and Search Algorithms', 'Understanding problem formulation and search-based problem-solving techniques.', 3),
+    ('Uninformed Search Algorithms', 'Study of breadth-first search, depth-first search, uniform-cost search, and depth-limited search.', 4),
+    ('Informed Search Algorithms', 'Learning heuristic search, greedy best-first search, and A-star algorithm.', 5),
+    ('Game Playing and Adversarial Search', 'Understanding minimax algorithm, game trees, and alpha-beta pruning.', 6),
+    ('Knowledge Representation', 'Learning propositional logic, predicate logic, semantic networks, and knowledge bases.', 7),
+    ('Reasoning and Inference', 'Understanding logical reasoning, inference rules, and knowledge-based reasoning.', 8),
+    ('Expert Systems', 'Study of expert system architecture, knowledge bases, inference engines, and applications.', 9),
+    ('Introduction to Machine Learning', 'Understanding supervised, unsupervised, and reinforcement learning.', 10),
+    ('Supervised Learning Algorithms', 'Learning linear regression, logistic regression, decision trees, and classification techniques.', 11),
+    ('Unsupervised Learning Algorithms', 'Understanding clustering, K-means, hierarchical clustering, and dimensionality reduction.', 12),
+    ('Neural Networks', 'Learning artificial neurons, network structures, activation functions, and training.', 13),
+    ('Deep Learning', 'Understanding deep neural networks, convolutional neural networks, and recurrent neural networks.', 14),
+    ('Natural Language Processing', 'Study of text processing, tokenization, language models, and text classification.', 15),
+    ('Computer Vision', 'Understanding image processing, object detection, image classification, and recognition.', 16),
+    ('Fuzzy Logic', 'Learning fuzzy sets, membership functions, fuzzy rules, and fuzzy inference systems.', 17),
+    ('Genetic Algorithms', 'Understanding evolutionary computation, selection, crossover, mutation, and optimization.', 18),
+    ('Reinforcement Learning', 'Study of agents, rewards, policies, value functions, and learning through interaction.', 19),
+    ('AI Applications and Practical Projects', 'Applying artificial intelligence techniques to develop intelligent real-world applications.', 20)
+) AS v (topic_name, description, topic_order)
+WHERE c.course_title = 'Artificial Intelligence';
+GO
+
+/* ============================ FINAL CHECK ============================ */
+
+DECLARE @missing nvarchar(2000);
+SELECT @missing = STRING_AGG(v.name, ', ') FROM (VALUES
+    ('Announcement'), ('Course'), ('LT_Room'), ('Programming_Language'),
+    ('Users'), ('Academic_Setting'), ('Account_Restore_Request'), ('Course_Code'),
+    ('Course_Level_Range'), ('Course_Topic'), ('LT_Room_Schedule'), ('Student'),
+    ('Tutor'), ('Feedback'), ('Parent_Student'), ('Request_Group'),
+    ('Schedule'), ('Student_Course'), ('Student_Course_Content'), ('Student_Favourite_Tutor'),
+    ('Student_Friend'), ('Student_Schedule'), ('Study_Group'), ('Tutor_Course'),
+    ('Tutor_Course_Level'), ('Tutor_Course_Rate'), ('Tutor_Payment_Account'), ('Tutor_Previous_Teacher'),
+    ('Tutor_Recommendation'), ('Tutor_Replacement_Request'), ('Agreed_Rate'), ('Assessment'),
+    ('Group_Class'), ('LT_Room_Booking'), ('Makeup_Class'), ('Request'),
+    ('Request_Course_Plan'), ('Student_Course_Fee'), ('Study_Group_Invitation'), ('Study_Group_Member'),
+    ('Tutor_Course_Evidence'), ('Tutor_Course_Programming_Language'), ('Assessment_Student'), ('Assessment_Topic'),
+    ('ChatMessage'), ('Class_Cancellation_Request'), ('Class_Reminder'), ('Complaint'),
+    ('Course_Leave_Settlement'), ('Course_Plan_Session'), ('Group_Class_Attendance'), ('Group_Class_Topic'),
+    ('Individual_Class_Attendance'), ('Makeup_Class_Student'), ('Makeup_Class_Topic'), ('Payment'),
+    ('Request_Slot'), ('Tutor_Replacement_Class_Transfer'), ('Assessment_Mark_Correction'), ('Assessment_Submission_File'),
+    ('Complaint_Status_History'), ('Individual_Class_Topic'), ('Notification'), ('Payment_Admin_Audit'),
+    ('Study_Preference'), ('Study_Recommendation'), ('Study_Task'), ('Tutor_Monitoring'),
+    ('Tutor_Monitoring_History'), ('Topic_Study_Request'), ('Topic_Study_Session'), ('Topic_Feedback'),
+    ('Request_Makeup_Topic'), ('Course_Restriction'), ('Course_Restriction_History'), ('Course_Restriction_Setting'),
+    ('Course_Performance_Check'), ('Course_Restriction_Stay'), ('App_Setting'), ('Tutor_Performance_Setting'),
+    ('Class_Session_Timing'), ('Tutor_Incident'), ('Class_Fee_Choice'), ('Tutor_Warning'),
+    ('Tutor_Leave'), ('Tutor_Extra_Skill'), ('Lesson_Plan'), ('Lesson_Objective'),
+    ('Lesson_Plan_Objective'), ('Lesson_Progress_Log'), ('Class_Feedback'), ('Class_Feedback_Weak_Area'),
+    ('Learning_Goal'), ('Student_Badge'), ('Quiz_Question'), ('Quiz_Answer'),
+    ('Course_Certificate'), ('Password_Reset_Request'), ('Faq'), ('Support_Ticket'),
+    ('Support_Ticket_Reply'), ('Parent_Tutor_Message'), ('Notification_Preference'), ('Study_Material'),
+    ('Feedback_Reply')
+) AS v (name)
+WHERE OBJECT_ID('dbo.' + v.name, 'U') IS NULL;
+
+IF @missing IS NOT NULL
+    RAISERROR(N'The database is not complete. Missing tables: %s', 16, 1, @missing);
+ELSE IF (SELECT COUNT(*) FROM dbo.Course_Topic) <> 220 OR NOT EXISTS (SELECT 1 FROM dbo.Users WHERE role = 'Admin')
+    RAISERROR(N'The tables are ready, but some starting data is missing. Check the errors above.', 16, 1);
+ELSE
+    PRINT N'House of Tutor database is ready.';
+GO
+SET NOEXEC OFF;
+
+
+/*  Special topics of a student and experience per subject.
+    Run after AdminSettings.sql. Safe to run again. */
+
+IF COL_LENGTH('dbo.Course_Topic', 'student_id') IS NULL
+    ALTER TABLE dbo.Course_Topic ADD student_id INT NULL
+        CONSTRAINT FK_Course_Topic_Student REFERENCES dbo.Student(student_id);
+GO
+/*  A special topic has status 'Special', so lists of Active topics never show it. */
+DECLARE @check sysname = (SELECT name FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID('dbo.Course_Topic') AND definition LIKE '%status%' AND name <> 'CK_Course_Topic_Status');
+IF @check IS NOT NULL EXEC('ALTER TABLE dbo.Course_Topic DROP CONSTRAINT [' + @check + ']');
+IF OBJECT_ID('dbo.CK_Course_Topic_Status') IS NULL
+    ALTER TABLE dbo.Course_Topic ADD CONSTRAINT CK_Course_Topic_Status
+        CHECK (status IN ('Active', 'Inactive', 'Special') AND (status <> 'Special' OR student_id IS NOT NULL));
+GO
+/*  One name per subject for subject topics; one per student and subject for special ones. */
+IF EXISTS (SELECT 1 FROM sys.key_constraints WHERE name = 'UQ_Course_Topic_Name')
+    ALTER TABLE dbo.Course_Topic DROP CONSTRAINT UQ_Course_Topic_Name;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Course_Topic_Subject')
+    CREATE UNIQUE INDEX UX_Course_Topic_Subject ON dbo.Course_Topic (course_id, topic_name) WHERE student_id IS NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Course_Topic_Special')
+    CREATE UNIQUE INDEX UX_Course_Topic_Special ON dbo.Course_Topic (student_id, course_id, topic_name) WHERE student_id IS NOT NULL;
+GO
+IF COL_LENGTH('dbo.Tutor_Course', 'experience_years') IS NULL
+    ALTER TABLE dbo.Tutor_Course ADD experience_years INT NULL
+        CONSTRAINT CK_Tutor_Course_Experience CHECK (experience_years BETWEEN 0 AND 60);
 GO
 
 
@@ -1834,322 +2501,74 @@ GO
 
 
 
+/*  Four more Admin settings: tutor reply time, class feedback edit days and password reset limits.
+    Run after AdminSettings.sql. Safe to run again: saved values are kept.
+    The defaults are the numbers that were fixed in the API before. */
+
+GO
+IF COL_LENGTH('dbo.App_Setting', 'tutor_reply_minutes') IS NULL
+    ALTER TABLE dbo.App_Setting ADD tutor_reply_minutes INT NOT NULL
+        CONSTRAINT DF_App_Setting_Reply DEFAULT 2 CONSTRAINT CK_App_Setting_Reply CHECK (tutor_reply_minutes BETWEEN 1 AND 1440);
+GO
+IF COL_LENGTH('dbo.App_Setting', 'feedback_edit_days') IS NULL
+    ALTER TABLE dbo.App_Setting ADD feedback_edit_days INT NOT NULL
+        CONSTRAINT DF_App_Setting_EditDays DEFAULT 7 CONSTRAINT CK_App_Setting_EditDays CHECK (feedback_edit_days BETWEEN 1 AND 60);
+GO
+IF COL_LENGTH('dbo.App_Setting', 'reset_requests_per_day') IS NULL
+    ALTER TABLE dbo.App_Setting ADD reset_requests_per_day INT NOT NULL
+        CONSTRAINT DF_App_Setting_Resets DEFAULT 3 CONSTRAINT CK_App_Setting_Resets CHECK (reset_requests_per_day BETWEEN 1 AND 20);
+GO
+IF COL_LENGTH('dbo.App_Setting', 'reset_approved_hours') IS NULL
+    ALTER TABLE dbo.App_Setting ADD reset_approved_hours INT NOT NULL
+        CONSTRAINT DF_App_Setting_ResetHours DEFAULT 24 CONSTRAINT CK_App_Setting_ResetHours CHECK (reset_approved_hours BETWEEN 1 AND 168);
+GO
 
 
 
 
 
 
-
-UPDATE REQUEST SET CLASS_DATE='2026-12-30' WHERE REQUEST_ID =19;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
---Admin
-Insert into Users Values ('Admin', 'admin@gmail.com', 'Admin' ,'Admin','Admin@123','Admin','Active', GETDATE());
-
---course topic of Se
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(1, 'Introduction to Software Engineering', 'Understanding the fundamentals, principles, objectives, and importance of software engineering.', 1, 'Active', GETDATE()),
-(1, 'Software Development Life Cycle (SDLC)', 'Study of different phases of software development including planning, analysis, design, implementation, testing, and maintenance.', 2, 'Active', GETDATE()),
-(1, 'Software Process Models', 'Understanding Waterfall, Incremental, Spiral, Prototype, V-Model, and Agile development models.', 3, 'Active', GETDATE()),
-(1, 'Requirements Engineering', 'Learning requirement gathering, analysis, documentation, validation, and management techniques.', 4, 'Active', GETDATE()),
-(1, 'Software Requirement Specification (SRS)', 'Understanding the structure, components, functional requirements, and non-functional requirements of SRS documents.', 5, 'Active', GETDATE()),
-(1, 'Software Design Principles', 'Study of abstraction, modularity, cohesion, coupling, encapsulation, and other software design principles.', 6, 'Active', GETDATE()),
-(1, 'Unified Modeling Language (UML)', 'Learning UML diagrams including use case, class, sequence, activity, and state diagrams.', 7, 'Active', GETDATE()),
-(1, 'Software Architecture', 'Understanding software architecture styles, architectural patterns, layered architecture, and client-server architecture.', 8, 'Active', GETDATE()),
-(1, 'Object-Oriented Software Engineering', 'Study of object-oriented concepts including classes, objects, inheritance, polymorphism, abstraction, and encapsulation.', 9, 'Active', GETDATE()),
-(1, 'Software Testing Fundamentals', 'Understanding software testing principles, testing levels, test cases, and testing techniques.', 10, 'Active', GETDATE()),
-(1, 'Unit Testing and Integration Testing', 'Learning unit testing, integration testing, test-driven development, and testing individual software components.', 11, 'Active', GETDATE()),
-(1, 'System Testing and Acceptance Testing', 'Study of system testing, acceptance testing, regression testing, and validation techniques.', 12, 'Active', GETDATE()),
-(1, 'Software Quality Assurance', 'Understanding software quality standards, quality control, quality assurance, and software reliability.', 13, 'Active', GETDATE()),
-(1, 'Software Project Management', 'Learning project planning, scheduling, cost estimation, resource allocation, and project monitoring.', 14, 'Active', GETDATE()),
-(1, 'Agile Software Development', 'Understanding Agile principles, Scrum framework, sprints, product backlog, and team collaboration.', 15, 'Active', GETDATE()),
-(1, 'Software Maintenance and Evolution', 'Study of corrective, adaptive, perfective, and preventive software maintenance.', 16, 'Active', GETDATE()),
-(1, 'Software Configuration Management', 'Understanding version control, Git, change management, configuration identification, and release management.', 17, 'Active', GETDATE()),
-(1, 'Software Risk Management', 'Identifying, analyzing, prioritizing, and managing risks during software development projects.', 18, 'Active', GETDATE()),
-(1, 'Software Metrics and Estimation', 'Learning software measurement, function points, LOC, productivity metrics, and effort estimation techniques.', 19, 'Active', GETDATE()),
-(1, 'DevOps and Software Deployment', 'Understanding continuous integration, continuous delivery, deployment pipelines, and software release processes.', 20, 'Active', GETDATE());
-
---Math
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(2, 'Introduction to Mathematics', 'Understanding fundamental mathematical concepts, principles, and their applications in engineering and computing.', 1, 'Active', GETDATE()),
-(2, 'Set Theory and Operations', 'Study of sets, subsets, union, intersection, complement, Cartesian products, and set operations.', 2, 'Active', GETDATE()),
-(2, 'Relations and Functions', 'Understanding relations, types of functions, domain, range, composition, and inverse functions.', 3, 'Active', GETDATE()),
-(2, 'Logic and Propositions', 'Study of propositional logic, logical operators, truth tables, tautologies, contradictions, and logical equivalence.', 4, 'Active', GETDATE()),
-(2, 'Matrices and Matrix Operations', 'Learning matrix types, addition, subtraction, multiplication, transpose, and inverse of matrices.', 5, 'Active', GETDATE()),
-(2, 'Determinants and Linear Equations', 'Understanding determinants, properties of determinants, and solving systems of linear equations.', 6, 'Active', GETDATE()),
-(2, 'Vectors and Vector Operations', 'Study of vectors, vector addition, scalar multiplication, dot product, and cross product.', 7, 'Active', GETDATE()),
-(2, 'Limits and Continuity', 'Understanding limits, one-sided limits, continuity, discontinuity, and their mathematical applications.', 8, 'Active', GETDATE()),
-(2, 'Differentiation', 'Learning derivatives, differentiation rules, chain rule, product rule, quotient rule, and applications.', 9, 'Active', GETDATE()),
-(2, 'Applications of Derivatives', 'Study of maxima, minima, rate of change, optimization, and curve analysis using derivatives.', 10, 'Active', GETDATE()),
-(2, 'Integration', 'Understanding indefinite and definite integration, integration rules, substitution, and integration by parts.', 11, 'Active', GETDATE()),
-(2, 'Applications of Integration', 'Learning applications of integration including area under curves and evaluation of mathematical problems.', 12, 'Active', GETDATE()),
-(2, 'Differential Equations', 'Study of ordinary differential equations, order, degree, and methods for solving first-order differential equations.', 13, 'Active', GETDATE()),
-(2, 'Probability Theory', 'Understanding probability rules, conditional probability, independent events, and Bayes theorem.', 14, 'Active', GETDATE()),
-(2, 'Statistics and Data Analysis', 'Learning mean, median, mode, variance, standard deviation, and interpretation of statistical data.', 15, 'Active', GETDATE()),
-(2, 'Permutations and Combinations', 'Study of counting principles, factorials, permutations, combinations, and their applications.', 16, 'Active', GETDATE()),
-(2, 'Discrete Mathematics', 'Understanding discrete structures, mathematical reasoning, sequences, and mathematical applications in computing.', 17, 'Active', GETDATE()),
-(2, 'Graph Theory', 'Study of graphs, vertices, edges, paths, cycles, trees, and graph applications in computer science.', 18, 'Active', GETDATE()),
-(2, 'Boolean Algebra', 'Understanding Boolean expressions, Boolean laws, logical simplification, and applications in digital systems.', 19, 'Active', GETDATE()),
-(2, 'Numerical Methods', 'Learning numerical solutions, approximation techniques, error analysis, and numerical methods for mathematical problems.', 20, 'Active', GETDATE());
-
---Physic
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(3, 'Introduction to Physics', 'Understanding fundamental concepts, branches, and applications of physics.', 1, 'Active', GETDATE()),
-(3, 'Physical Quantities and Measurements', 'Study of physical quantities, SI units, dimensions, and measurement systems.', 2, 'Active', GETDATE()),
-(3, 'Vectors and Scalars', 'Understanding scalar and vector quantities, vector addition, and resolution.', 3, 'Active', GETDATE()),
-(3, 'Motion and Kinematics', 'Study of displacement, velocity, acceleration, and equations of motion.', 4, 'Active', GETDATE()),
-(3, 'Newton Laws of Motion', 'Understanding Newton first, second, and third laws of motion.', 5, 'Active', GETDATE()),
-(3, 'Work, Energy and Power', 'Study of work, kinetic energy, potential energy, and power.', 6, 'Active', GETDATE()),
-(3, 'Momentum and Collisions', 'Understanding linear momentum, impulse, and elastic and inelastic collisions.', 7, 'Active', GETDATE()),
-(3, 'Circular Motion', 'Study of angular velocity, centripetal force, and circular motion.', 8, 'Active', GETDATE()),
-(3, 'Gravitation', 'Understanding gravitational force, gravitational field, and planetary motion.', 9, 'Active', GETDATE()),
-(3, 'Simple Harmonic Motion', 'Study of oscillations, frequency, time period, and amplitude.', 10, 'Active', GETDATE()),
-(3, 'Waves and Sound', 'Understanding wave motion, wave properties, sound waves, and Doppler effect.', 11, 'Active', GETDATE()),
-(3, 'Heat and Thermodynamics', 'Study of temperature, heat transfer, laws of thermodynamics, and thermal energy.', 12, 'Active', GETDATE()),
-(3, 'Electrostatics', 'Understanding electric charges, electric fields, electric potential, and Coulombs law.', 13, 'Active', GETDATE()),
-(3, 'Current Electricity', 'Study of electric current, resistance, voltage, power, and Ohms law.', 14, 'Active', GETDATE()),
-(3, 'Magnetism', 'Understanding magnetic fields, magnetic forces, and electromagnetic effects.', 15, 'Active', GETDATE()),
-(3, 'Electromagnetic Induction', 'Study of Faradays law, Lenz law, and induced electromotive force.', 16, 'Active', GETDATE()),
-(3, 'Optics and Light', 'Understanding reflection, refraction, lenses, mirrors, and optical instruments.', 17, 'Active', GETDATE()),
-(3, 'Modern Physics', 'Introduction to quantum physics, atomic structure, and photoelectric effect.', 18, 'Active', GETDATE()),
-(3, 'Nuclear Physics', 'Study of radioactivity, nuclear reactions, fission, and fusion.', 19, 'Active', GETDATE()),
-(3, 'Semiconductor Physics', 'Understanding conductors, insulators, semiconductors, diodes, and transistors.', 20, 'Active', GETDATE());
-
---OOP
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(4, 'Introduction to Object-Oriented Programming', 'Understanding OOP concepts, programming approaches, and object-oriented principles.', 1, 'Active', GETDATE()),
-(4, 'Classes and Objects', 'Learning class creation, object initialization, attributes, and methods.', 2, 'Active', GETDATE()),
-(4, 'Constructors and Destructors', 'Understanding default constructors, parameterized constructors, copy constructors, and destructors.', 3, 'Active', GETDATE()),
-(4, 'Encapsulation and Data Hiding', 'Study of encapsulation, access modifiers, and protecting class data.', 4, 'Active', GETDATE()),
-(4, 'Inheritance', 'Understanding single, multiple, multilevel, hierarchical, and hybrid inheritance.', 5, 'Active', GETDATE()),
-(4, 'Polymorphism', 'Learning compile-time and runtime polymorphism and method overriding.', 6, 'Active', GETDATE()),
-(4, 'Abstraction', 'Understanding abstract classes, interfaces, and abstraction techniques.', 7, 'Active', GETDATE()),
-(4, 'Function and Operator Overloading', 'Study of function overloading and operator overloading.', 8, 'Active', GETDATE()),
-(4, 'Static Members', 'Understanding static variables, static methods, and class-level members.', 9, 'Active', GETDATE()),
-(4, 'Friend Functions and Classes', 'Learning friend functions and friend classes with practical examples.', 10, 'Active', GETDATE()),
-(4, 'Association, Aggregation and Composition', 'Understanding relationships between objects and classes.', 11, 'Active', GETDATE()),
-(4, 'Virtual Functions', 'Study of virtual functions, pure virtual functions, and dynamic binding.', 12, 'Active', GETDATE()),
-(4, 'Exception Handling', 'Learning try, catch, throw, and handling runtime errors.', 13, 'Active', GETDATE()),
-(4, 'File Handling', 'Understanding file reading, writing, opening, and closing operations.', 14, 'Active', GETDATE()),
-(4, 'Templates and Generic Programming', 'Study of function templates and class templates.', 15, 'Active', GETDATE()),
-(4, 'Pointers and Dynamic Memory Allocation', 'Understanding pointers, memory management, and dynamic allocation.', 16, 'Active', GETDATE()),
-(4, 'Object-Oriented Design Principles', 'Learning SOLID principles and reusable object-oriented design.', 17, 'Active', GETDATE()),
-(4, 'UML Class Diagrams', 'Understanding class diagrams, relationships, and object-oriented modeling.', 18, 'Active', GETDATE()),
-(4, 'Design Patterns', 'Introduction to Singleton, Factory, Observer, and other common design patterns.', 19, 'Active', GETDATE()),
-(4, 'OOP Practical Projects', 'Applying OOP concepts to develop real-world object-oriented applications.', 20, 'Active', GETDATE());
-
---Pf
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(5, 'Introduction to Programming', 'Understanding programming languages, algorithms, and problem-solving fundamentals.', 1, 'Active', GETDATE()),
-(5, 'Introduction to Algorithms and Flowcharts', 'Learning algorithms, pseudocode, and flowchart symbols.', 2, 'Active', GETDATE()),
-(5, 'Variables and Data Types', 'Understanding variables, constants, primitive data types, and type conversion.', 3, 'Active', GETDATE()),
-(5, 'Input and Output Operations', 'Learning how to accept user input and display program output.', 4, 'Active', GETDATE()),
-(5, 'Operators and Expressions', 'Study of arithmetic, relational, logical, assignment, and bitwise operators.', 5, 'Active', GETDATE()),
-(5, 'Conditional Statements', 'Understanding if, if-else, nested if, and switch statements.', 6, 'Active', GETDATE()),
-(5, 'Loops and Iteration', 'Learning for, while, and do-while loops.', 7, 'Active', GETDATE()),
-(5, 'Nested Loops and Patterns', 'Understanding nested loops and generating different programming patterns.', 8, 'Active', GETDATE()),
-(5, 'Functions and Modular Programming', 'Learning function declaration, definition, calling, and modular programming.', 9, 'Active', GETDATE()),
-(5, 'Function Parameters and Return Values', 'Understanding arguments, parameters, return types, and passing values.', 10, 'Active', GETDATE()),
-(5, 'Arrays', 'Study of one-dimensional and multidimensional arrays.', 11, 'Active', GETDATE()),
-(5, 'Strings and String Operations', 'Understanding string manipulation, searching, and common string functions.', 12, 'Active', GETDATE()),
-(5, 'Pointers and References', 'Introduction to memory addresses, pointers, and references.', 13, 'Active', GETDATE()),
-(5, 'Structures and Enumerations', 'Learning user-defined data types, structures, and enumerations.', 14, 'Active', GETDATE()),
-(5, 'Recursion', 'Understanding recursive functions and solving problems using recursion.', 15, 'Active', GETDATE()),
-(5, 'File Input and Output', 'Learning basic file handling and data storage operations.', 16, 'Active', GETDATE()),
-(5, 'Debugging and Error Handling', 'Understanding syntax, logical, and runtime errors and debugging techniques.', 17, 'Active', GETDATE()),
-(5, 'Searching and Sorting Basics', 'Learning linear search, binary search, and basic sorting techniques.', 18, 'Active', GETDATE()),
-(5, 'Problem Solving Techniques', 'Applying logical thinking and programming concepts to solve computational problems.', 19, 'Active', GETDATE()),
-(5, 'Programming Practical Projects', 'Developing small programming applications using fundamental programming concepts.', 20, 'Active', GETDATE());
-
---coal
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(6, 'Introduction to Computer Organization and Assembly Language', 'Understanding computer organization, architecture, and assembly language fundamentals.', 1, 'Active', GETDATE()),
-(6, 'Computer Number Systems', 'Study of binary, decimal, octal, hexadecimal systems, and conversions.', 2, 'Active', GETDATE()),
-(6, 'Binary Arithmetic and Logic Operations', 'Understanding binary addition, subtraction, multiplication, division, and logical operations.', 3, 'Active', GETDATE()),
-(6, 'Data Representation and Storage', 'Learning signed numbers, unsigned numbers, character representation, and data storage.', 4, 'Active', GETDATE()),
-(6, 'Boolean Algebra and Logic Gates', 'Study of Boolean expressions, logic gates, and digital logic operations.', 5, 'Active', GETDATE()),
-(6, 'Basic Computer Organization', 'Understanding CPU, memory, input devices, output devices, and system buses.', 6, 'Active', GETDATE()),
-(6, 'CPU Registers and Instruction Cycle', 'Learning processor registers, fetch, decode, and execute cycles.', 7, 'Active', GETDATE()),
-(6, 'Introduction to Assembly Language', 'Understanding assembly language syntax, instructions, and programming structure.', 8, 'Active', GETDATE()),
-(6, 'Assembly Language Instructions', 'Study of data movement, arithmetic, logical, and control instructions.', 9, 'Active', GETDATE()),
-(6, 'Addressing Modes', 'Understanding immediate, direct, indirect, register, and indexed addressing modes.', 10, 'Active', GETDATE()),
-(6, 'Memory Organization', 'Study of memory hierarchy, RAM, ROM, cache, and memory addressing.', 11, 'Active', GETDATE()),
-(6, 'Stack and Stack Operations', 'Understanding stack memory, PUSH, POP, and stack-based operations.', 12, 'Active', GETDATE()),
-(6, 'Procedures and Subroutines', 'Learning procedure declaration, calling conventions, and returning from procedures.', 13, 'Active', GETDATE()),
-(6, 'Conditional and Unconditional Jumps', 'Understanding jump instructions, branching, and decision-making in assembly language.', 14, 'Active', GETDATE()),
-(6, 'Loops in Assembly Language', 'Learning loop instructions and implementing iterative operations.', 15, 'Active', GETDATE()),
-(6, 'Interrupts and Input Output Operations', 'Understanding hardware interrupts, software interrupts, and I/O communication.', 16, 'Active', GETDATE()),
-(6, 'Assembly Language Arrays and Strings', 'Learning array processing and string manipulation in assembly language.', 17, 'Active', GETDATE()),
-(6, 'Macros and Modular Assembly Programming', 'Understanding macros, reusable code, and modular assembly programming.', 18, 'Active', GETDATE()),
-(6, 'Processor Architecture and Instruction Formats', 'Study of instruction formats, processor components, and execution mechanisms.', 19, 'Active', GETDATE()),
-(6, 'Assembly Language Practical Projects', 'Applying assembly language concepts to develop practical low-level programs.', 20, 'Active', GETDATE());
-
---DSA
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(7, 'Introduction to Data Structures and Algorithms', 'Understanding data structures, algorithms, and their importance in programming.', 1, 'Active', GETDATE()),
-(7, 'Algorithm Analysis and Complexity', 'Learning time complexity, space complexity, Big O, Big Omega, and Big Theta notation.', 2, 'Active', GETDATE()),
-(7, 'Arrays and Array Operations', 'Study of array traversal, insertion, deletion, searching, and updating.', 3, 'Active', GETDATE()),
-(7, 'Linked Lists', 'Understanding singly linked lists, doubly linked lists, and circular linked lists.', 4, 'Active', GETDATE()),
-(7, 'Stacks and Stack Applications', 'Learning stack implementation using arrays and linked lists and its applications.', 5, 'Active', GETDATE()),
-(7, 'Queues and Queue Applications', 'Study of simple queues, circular queues, priority queues, and dequeues.', 6, 'Active', GETDATE()),
-(7, 'Recursion and Backtracking', 'Understanding recursive algorithms and backtracking problem-solving techniques.', 7, 'Active', GETDATE()),
-(7, 'Searching Algorithms', 'Learning linear search, binary search, and other searching techniques.', 8, 'Active', GETDATE()),
-(7, 'Sorting Algorithms', 'Study of bubble sort, selection sort, insertion sort, merge sort, and quick sort.', 9, 'Active', GETDATE()),
-(7, 'Trees and Binary Trees', 'Understanding tree terminology, binary trees, and tree traversal techniques.', 10, 'Active', GETDATE()),
-(7, 'Binary Search Trees', 'Learning BST insertion, deletion, searching, and traversal operations.', 11, 'Active', GETDATE()),
-(7, 'AVL Trees and Balanced Trees', 'Understanding tree balancing, rotations, and AVL tree operations.', 12, 'Active', GETDATE()),
-(7, 'Heaps and Priority Queues', 'Study of min heaps, max heaps, heap operations, and heap sort.', 13, 'Active', GETDATE()),
-(7, 'Hashing and Hash Tables', 'Understanding hash functions, collision resolution, and hash table implementation.', 14, 'Active', GETDATE()),
-(7, 'Graphs and Graph Representation', 'Learning directed, undirected, weighted graphs, adjacency matrices, and adjacency lists.', 15, 'Active', GETDATE()),
-(7, 'Graph Traversal Algorithms', 'Study of breadth-first search and depth-first search algorithms.', 16, 'Active', GETDATE()),
-(7, 'Shortest Path Algorithms', 'Understanding Dijkstra algorithm, Bellman-Ford algorithm, and shortest path problems.', 17, 'Active', GETDATE()),
-(7, 'Minimum Spanning Trees', 'Learning Prim and Kruskal algorithms for minimum spanning trees.', 18, 'Active', GETDATE()),
-(7, 'Greedy and Dynamic Programming', 'Understanding greedy strategies, memoization, and dynamic programming techniques.', 19, 'Active', GETDATE()),
-(7, 'DSA Practical Problem Solving', 'Applying data structures and algorithms to solve real-world computational problems.', 20, 'Active', GETDATE());
-
---WEB
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(8, 'Introduction to Web Engineering', 'Understanding web engineering concepts, web applications, and development processes.', 1, 'Active', GETDATE()),
-(8, 'Internet and World Wide Web', 'Learning internet architecture, web protocols, browsers, servers, and web communication.', 2, 'Active', GETDATE()),
-(8, 'HTML Fundamentals', 'Understanding HTML structure, elements, tags, attributes, and document organization.', 3, 'Active', GETDATE()),
-(8, 'HTML Forms and Semantic Elements', 'Learning forms, input controls, validation, and semantic HTML elements.', 4, 'Active', GETDATE()),
-(8, 'CSS Fundamentals', 'Understanding selectors, properties, colors, backgrounds, borders, and styling.', 5, 'Active', GETDATE()),
-(8, 'CSS Layout and Responsive Design', 'Learning Flexbox, Grid, media queries, and responsive web layouts.', 6, 'Active', GETDATE()),
-(8, 'JavaScript Fundamentals', 'Understanding variables, data types, operators, conditions, loops, and functions.', 7, 'Active', GETDATE()),
-(8, 'DOM Manipulation', 'Learning DOM selection, modification, event handling, and dynamic page updates.', 8, 'Active', GETDATE()),
-(8, 'JavaScript Events and Validation', 'Understanding event handling, form validation, and interactive web applications.', 9, 'Active', GETDATE()),
-(8, 'Introduction to Frontend Frameworks', 'Understanding frontend frameworks, components, and reusable user interface development.', 10, 'Active', GETDATE()),
-(8, 'Backend Web Development', 'Learning server-side programming, request handling, and backend application architecture.', 11, 'Active', GETDATE()),
-(8, 'HTTP and Web Communication', 'Understanding HTTP methods, status codes, headers, requests, and responses.', 12, 'Active', GETDATE()),
-(8, 'Database Integration', 'Learning database connectivity, CRUD operations, and data management in web applications.', 13, 'Active', GETDATE()),
-(8, 'RESTful API Development', 'Understanding REST architecture, API endpoints, JSON, and HTTP methods.', 14, 'Active', GETDATE()),
-(8, 'Authentication and Authorization', 'Learning login systems, sessions, cookies, JWT, and access control.', 15, 'Active', GETDATE()),
-(8, 'Web Security Fundamentals', 'Understanding SQL injection, XSS, CSRF, HTTPS, and secure web development.', 16, 'Active', GETDATE()),
-(8, 'Web Application Testing', 'Learning functional testing, usability testing, compatibility testing, and debugging.', 17, 'Active', GETDATE()),
-(8, 'Version Control with Git and GitHub', 'Understanding repositories, commits, branches, merging, and collaboration.', 18, 'Active', GETDATE()),
-(8, 'Web Hosting and Deployment', 'Learning domain configuration, hosting, deployment, and web server management.', 19, 'Active', GETDATE()),
-(8, 'Web Engineering Practical Project', 'Developing a complete responsive web application using frontend and backend technologies.', 20, 'Active', GETDATE());
-
---English — Course ID 9
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(9, 'Introduction to English Language', 'Understanding the importance, structure, and basic elements of the English language.', 1, 'Active', GETDATE()),
-(9, 'Parts of Speech', 'Study of nouns, pronouns, verbs, adjectives, adverbs, prepositions, conjunctions, and interjections.', 2, 'Active', GETDATE()),
-(9, 'Sentence Structure', 'Learning sentence formation, subject, predicate, phrases, and clauses.', 3, 'Active', GETDATE()),
-(9, 'Types of Sentences', 'Understanding declarative, interrogative, imperative, and exclamatory sentences.', 4, 'Active', GETDATE()),
-(9, 'Tenses and Their Usage', 'Learning present, past, and future tenses and their different forms.', 5, 'Active', GETDATE()),
-(9, 'Active and Passive Voice', 'Understanding transformation of sentences between active and passive voice.', 6, 'Active', GETDATE()),
-(9, 'Direct and Indirect Speech', 'Learning reported speech and conversion of direct speech into indirect speech.', 7, 'Active', GETDATE()),
-(9, 'Articles and Determiners', 'Study of definite articles, indefinite articles, and determiners.', 8, 'Active', GETDATE()),
-(9, 'Prepositions and Conjunctions', 'Understanding correct usage of prepositions and conjunctions in sentences.', 9, 'Active', GETDATE()),
-(9, 'Vocabulary Building', 'Learning synonyms, antonyms, idioms, phrases, and commonly used English words.', 10, 'Active', GETDATE()),
-(9, 'Reading Comprehension', 'Developing reading skills, identifying main ideas, and understanding written passages.', 11, 'Active', GETDATE()),
-(9, 'Paragraph Writing', 'Learning paragraph organization, topic sentences, supporting details, and conclusions.', 12, 'Active', GETDATE()),
-(9, 'Essay Writing', 'Understanding essay structure, introduction, body paragraphs, and conclusion.', 13, 'Active', GETDATE()),
-(9, 'Letter and Application Writing', 'Learning formal and informal letters, applications, and professional correspondence.', 14, 'Active', GETDATE()),
-(9, 'Email and Report Writing', 'Understanding professional email formats and formal report writing.', 15, 'Active', GETDATE()),
-(9, 'Communication Skills', 'Developing verbal, non-verbal, interpersonal, and professional communication skills.', 16, 'Active', GETDATE()),
-(9, 'Listening Skills', 'Improving listening comprehension, understanding conversations, and identifying key information.', 17, 'Active', GETDATE()),
-(9, 'Speaking and Presentation Skills', 'Learning public speaking, presentation techniques, fluency, and pronunciation.', 18, 'Active', GETDATE()),
-(9, 'English Grammar and Punctuation', 'Understanding grammar rules, sentence correction, and punctuation marks.', 19, 'Active', GETDATE()),
-(9, 'Professional English Communication', 'Developing interview skills, workplace communication, and professional English writing.', 20, 'Active', GETDATE());
-
---Computer Architecture — Course ID 10
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(10, 'Introduction to Computer Architecture', 'Understanding computer architecture, organization, and basic computer system components.', 1, 'Active', GETDATE()),
-(10, 'Computer System Components', 'Study of CPU, memory, input devices, output devices, and system interconnections.', 2, 'Active', GETDATE()),
-(10, 'Instruction Set Architecture', 'Understanding instruction sets, instruction formats, and processor operations.', 3, 'Active', GETDATE()),
-(10, 'CPU Organization and Design', 'Learning CPU components, control unit, registers, and arithmetic logic unit.', 4, 'Active', GETDATE()),
-(10, 'Data Representation', 'Understanding binary numbers, signed numbers, floating-point representation, and character encoding.', 5, 'Active', GETDATE()),
-(10, 'Computer Arithmetic', 'Study of arithmetic operations, binary addition, subtraction, multiplication, and division.', 6, 'Active', GETDATE()),
-(10, 'Memory Hierarchy', 'Understanding registers, cache, main memory, and secondary storage.', 7, 'Active', GETDATE()),
-(10, 'Cache Memory Organization', 'Learning cache mapping, cache replacement policies, and cache performance.', 8, 'Active', GETDATE()),
-(10, 'Main Memory Organization', 'Understanding RAM, ROM, memory addressing, and memory modules.', 9, 'Active', GETDATE()),
-(10, 'Virtual Memory', 'Study of paging, segmentation, address translation, and virtual memory management.', 10, 'Active', GETDATE()),
-(10, 'Control Unit Design', 'Understanding hardwired control and microprogrammed control units.', 11, 'Active', GETDATE()),
-(10, 'Pipelining', 'Learning instruction pipelining, pipeline stages, hazards, and performance improvement.', 12, 'Active', GETDATE()),
-(10, 'Input and Output Organization', 'Understanding I/O devices, interfaces, and communication mechanisms.', 13, 'Active', GETDATE()),
-(10, 'Interrupts and DMA', 'Study of interrupts, direct memory access, and data transfer mechanisms.', 14, 'Active', GETDATE()),
-(10, 'Bus Architecture', 'Understanding data buses, address buses, control buses, and bus arbitration.', 15, 'Active', GETDATE()),
-(10, 'RISC and CISC Architectures', 'Comparing reduced instruction set and complex instruction set architectures.', 16, 'Active', GETDATE()),
-(10, 'Multiprocessor Systems', 'Understanding multiple processors, parallel processing, and system coordination.', 17, 'Active', GETDATE()),
-(10, 'Parallel Computer Architecture', 'Study of parallel computing, multicore processors, and parallel execution.', 18, 'Active', GETDATE()),
-(10, 'Performance Evaluation', 'Learning CPU performance metrics, execution time, throughput, and speedup.', 19, 'Active', GETDATE()),
-(10, 'Modern Computer Architecture', 'Exploring modern processor architectures, multicore systems, and hardware advancements.', 20, 'Active', GETDATE());
-
---Artificial Intelligence — Course ID 11
-INSERT INTO Course_Topic
-(course_id, topic_name, description, topic_order, status, created_date)
-VALUES
-(11, 'Introduction to Artificial Intelligence', 'Understanding AI concepts, history, applications, and intelligent systems.', 1, 'Active', GETDATE()),
-(11, 'Intelligent Agents', 'Learning agent architecture, rational agents, environments, and agent types.', 2, 'Active', GETDATE()),
-(11, 'Problem Solving and Search Algorithms', 'Understanding problem formulation and search-based problem-solving techniques.', 3, 'Active', GETDATE()),
-(11, 'Uninformed Search Algorithms', 'Study of breadth-first search, depth-first search, uniform-cost search, and depth-limited search.', 4, 'Active', GETDATE()),
-(11, 'Informed Search Algorithms', 'Learning heuristic search, greedy best-first search, and A-star algorithm.', 5, 'Active', GETDATE()),
-(11, 'Game Playing and Adversarial Search', 'Understanding minimax algorithm, game trees, and alpha-beta pruning.', 6, 'Active', GETDATE()),
-(11, 'Knowledge Representation', 'Learning propositional logic, predicate logic, semantic networks, and knowledge bases.', 7, 'Active', GETDATE()),
-(11, 'Reasoning and Inference', 'Understanding logical reasoning, inference rules, and knowledge-based reasoning.', 8, 'Active', GETDATE()),
-(11, 'Expert Systems', 'Study of expert system architecture, knowledge bases, inference engines, and applications.', 9, 'Active', GETDATE()),
-(11, 'Introduction to Machine Learning', 'Understanding supervised, unsupervised, and reinforcement learning.', 10, 'Active', GETDATE()),
-(11, 'Supervised Learning Algorithms', 'Learning linear regression, logistic regression, decision trees, and classification techniques.', 11, 'Active', GETDATE()),
-(11, 'Unsupervised Learning Algorithms', 'Understanding clustering, K-means, hierarchical clustering, and dimensionality reduction.', 12, 'Active', GETDATE()),
-(11, 'Neural Networks', 'Learning artificial neurons, network structures, activation functions, and training.', 13, 'Active', GETDATE()),
-(11, 'Deep Learning', 'Understanding deep neural networks, convolutional neural networks, and recurrent neural networks.', 14, 'Active', GETDATE()),
-(11, 'Natural Language Processing', 'Study of text processing, tokenization, language models, and text classification.', 15, 'Active', GETDATE()),
-(11, 'Computer Vision', 'Understanding image processing, object detection, image classification, and recognition.', 16, 'Active', GETDATE()),
-(11, 'Fuzzy Logic', 'Learning fuzzy sets, membership functions, fuzzy rules, and fuzzy inference systems.', 17, 'Active', GETDATE()),
-(11, 'Genetic Algorithms', 'Understanding evolutionary computation, selection, crossover, mutation, and optimization.', 18, 'Active', GETDATE()),
-(11, 'Reinforcement Learning', 'Study of agents, rewards, policies, value functions, and learning through interaction.', 19, 'Active', GETDATE()),
-(11, 'AI Applications and Practical Projects', 'Applying artificial intelligence techniques to develop intelligent real-world applications.', 20, 'Active', GETDATE());
+/*  Admin Settings and profile photos.
+    Run after TutorPerformance.sql. Safe to run again.
+    Changes existing data: every LT room gets the tutors-per-room number from the settings. */
+USE HouseofTutorDb;
+GO
+IF OBJECT_ID('dbo.App_Setting') IS NULL
+    CREATE TABLE dbo.App_Setting (
+        setting_id                  INT          NOT NULL CONSTRAINT PK_App_Setting PRIMARY KEY CONSTRAINT CK_App_Setting_One CHECK (setting_id = 1),
+        tutors_per_lt_room          INT          NOT NULL CONSTRAINT CK_App_Setting_Tutors CHECK (tutors_per_lt_room BETWEEN 1 AND 50),
+        students_per_group          INT          NOT NULL CONSTRAINT CK_App_Setting_Students CHECK (students_per_group BETWEEN 2 AND 100),
+        attendance_auto_accept_days INT          NOT NULL CONSTRAINT CK_App_Setting_Days CHECK (attendance_auto_accept_days BETWEEN 1 AND 30),
+        max_radius_km               DECIMAL(6,2) NOT NULL CONSTRAINT CK_App_Setting_Radius CHECK (max_radius_km BETWEEN 1 AND 500),
+        extended_fee_multiplier     DECIMAL(4,2) NOT NULL CONSTRAINT CK_App_Setting_Multiplier CHECK (extended_fee_multiplier BETWEEN 1 AND 10),
+        quiz_pass_percentage        DECIMAL(5,2) NOT NULL CONSTRAINT CK_App_Setting_Pass CHECK (quiz_pass_percentage BETWEEN 1 AND 100),
+        reminder_lead_minutes       INT          NOT NULL CONSTRAINT CK_App_Setting_Lead CHECK (reminder_lead_minutes BETWEEN 5 AND 120)
+    );
+GO
+IF NOT EXISTS (SELECT 1 FROM dbo.App_Setting)
+    INSERT INTO dbo.App_Setting (setting_id, tutors_per_lt_room, students_per_group, attendance_auto_accept_days,
+        max_radius_km, extended_fee_multiplier, quiz_pass_percentage, reminder_lead_minutes)
+    VALUES (1, 3, 10, 3, 50, 2, 50, 15);
+GO
+IF COL_LENGTH('dbo.Users', 'profile_image') IS NULL
+    ALTER TABLE dbo.Users ADD profile_image NVARCHAR(260) NULL;
+GO
+UPDATE dbo.LT_Room SET capacity = (SELECT tutors_per_lt_room FROM dbo.App_Setting);
+GO
+/*  Group size was capped at 10 by a constraint; the Admin now decides it. */
+DECLARE @check sysname = (SELECT name FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID('dbo.Study_Group') AND definition LIKE '%max_students%' AND name <> 'CK_Study_Group_MaxStudents');
+IF @check IS NOT NULL EXEC('ALTER TABLE dbo.Study_Group DROP CONSTRAINT [' + @check + ']');
+IF OBJECT_ID('dbo.CK_Study_Group_MaxStudents') IS NULL
+    ALTER TABLE dbo.Study_Group ADD CONSTRAINT CK_Study_Group_MaxStudents CHECK (max_students BETWEEN 1 AND 100);
+GO
+/*  Study groups that are not over take the group size. Nobody is removed. */
+UPDATE g SET
+    max_students = s.students_per_group,
+    status = CASE WHEN g.status NOT IN ('Open', 'Full') THEN g.status
+                  WHEN (SELECT COUNT(*) FROM dbo.Study_Group_Member m
+                        WHERE m.study_group_id = g.study_group_id AND m.status = 'Active') >= s.students_per_group THEN 'Full'
+                  ELSE 'Open' END
+FROM dbo.Study_Group g CROSS JOIN dbo.App_Setting s
+WHERE g.status NOT IN ('Completed', 'Cancelled');
+GO

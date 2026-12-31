@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/LocationMap.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -368,18 +369,12 @@ class _ParentChildProfileState extends State<ParentChildProfile> {
 
                         _buildDivider(),
 
-                        _buildInfoTile(
-                          icon: Icons.navigation_outlined,
-                          title: "Latitude",
-                          value: latitude,
-                        ),
-
-                        _buildDivider(),
-
-                        _buildInfoTile(
-                          icon: Icons.explore_outlined,
-                          title: "Longitude",
-                          value: longitude,
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: LocationView(
+                            latitude: latitude,
+                            longitude: longitude,
+                          ),
                         ),
                       ],
                     ),

@@ -85,7 +85,10 @@ String _formatDateTime(dynamic value) {
   }
   final date = DateTime.tryParse(text)?.toLocal();
   if (date == null) return 'N/A';
-  return '${date.day}/${date.month}/${date.year}';
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '${date.day}/${date.month}/${date.year}, '
+      '$hour:$minute ${date.hour < 12 ? 'AM' : 'PM'}';
 }
 
 /// A class date has no time, so it is not moved between zones.
@@ -507,6 +510,14 @@ class _ComplaintUserScreenState extends State<ComplaintUserScreen>
               });
             },
           ),
+          if (eligiblePeople.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'No eligible ${_otherRole.toLowerCase()} was found from your existing or previous classes.',
+                style: const TextStyle(color: Colors.black54),
+              ),
+            ),
 
           if (_selectedPerson != null) ...[
             _sectionTitle('Related Class / Course'),
@@ -565,7 +576,7 @@ class _ComplaintUserScreenState extends State<ComplaintUserScreen>
             decoration: _inputDecoration(
               'Description',
               hint: 'Explain your complaint in detail...',
-            ),
+            ).copyWith(helperText: 'At least 10 characters'),
           ),
 
           const SizedBox(height: 20),
@@ -736,6 +747,32 @@ class _ComplaintListState extends State<_ComplaintList>
     await widget.onChanged();
   }
 
+  /// How many complaints of this list are in each status.
+  Widget _summary() => Row(
+        children: [
+          for (final s in _statuses)
+            Expanded(
+              child: Column(
+                key: ValueKey('count-$s'),
+                children: [
+                  Text(
+                    '${widget.complaints.where((c) => c['status'] == s).length}',
+                    style: TextStyle(
+                      color: _statusColor(s),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    s == 'UnderReview' ? 'Review' : s,
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+
   Widget _card(Map<String, dynamic> c) {
     final id = c['complaint_id'] as int;
 
@@ -841,6 +878,8 @@ class _ComplaintListState extends State<_ComplaintList>
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
+            _summary(),
+            const SizedBox(height: 10),
             Row(
               children: [
                 _filter('Status', status, _statuses,

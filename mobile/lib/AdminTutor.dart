@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/LocationMap.dart';
+import 'package:house_of_tutor/ScheduleUi.dart' show scheduleConfirm;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -175,6 +177,14 @@ class _AdminTutorState extends State<AdminTutor> {
 
       _showSnackBar('An error occurred while loading tutors.');
     }
+  }
+
+  Future<void> _confirmStatus(
+      int id, String name, String action, String label) async {
+    final yes = await scheduleConfirm(context, '$label Tutor',
+        'Are you sure you want to ${label.toLowerCase()} $name?',
+        confirm: label, danger: action != 'approve-tutor');
+    if (yes) await updateTutorStatus(id, action);
   }
 
   Future<void> updateTutorStatus(int id, String action) async {
@@ -832,6 +842,42 @@ class _AdminTutorState extends State<AdminTutor> {
 
                                   const SizedBox(height: 6),
 
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.badge_outlined,
+                                            size: 16, color: Colors.grey),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'CNIC: ${_value(tutor, 'cnic', key2: 'Cnic', defaultValue: 'Not Available')}',
+                                            style: const TextStyle(
+                                                fontSize: 13, color: Colors.black87),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.radar, size: 16, color: Colors.grey),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            tutor['radius'] == null
+                                                ? 'Teaching Radius: Not Available'
+                                                : 'Teaching Radius: ${tutor['radius']} km',
+                                            style: const TextStyle(
+                                                fontSize: 13, color: Colors.black87),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+
                                   // ===========================
                                   // LOCATION
                                   // ===========================
@@ -864,6 +910,14 @@ class _AdminTutorState extends State<AdminTutor> {
                                     ],
                                   ),
 
+                                  const SizedBox(height: 8),
+
+                                  LocationView(
+                                    latitude: tutor['latitude'],
+                                    longitude: tutor['longitude'],
+                                    height: 120,
+                                  ),
+
                                   const SizedBox(height: 16),
 
                                 Row(
@@ -884,10 +938,7 @@ class _AdminTutorState extends State<AdminTutor> {
           onPressed: tutorId == 0
               ? null
               : () {
-                  updateTutorStatus(
-                    tutorId,
-                    'approve-tutor',
-                  );
+                  _confirmStatus(tutorId, fullName, 'approve-tutor', 'Approve');
                 },
           child: const Text(
             'Approve',
@@ -917,10 +968,7 @@ class _AdminTutorState extends State<AdminTutor> {
           onPressed: tutorId == 0
               ? null
               : () {
-                  updateTutorStatus(
-                    tutorId,
-                    'reject-tutor',
-                  );
+                  _confirmStatus(tutorId, fullName, 'reject-tutor', 'Reject');
                 },
           child: const Text(
             'Reject',
@@ -951,10 +999,7 @@ class _AdminTutorState extends State<AdminTutor> {
           onPressed: tutorId == 0
               ? null
               : () {
-                  updateTutorStatus(
-                    tutorId,
-                    'block-tutor',
-                  );
+                  _confirmStatus(tutorId, fullName, 'block-tutor', 'Block');
                 },
           child: const Text(
             'Block',

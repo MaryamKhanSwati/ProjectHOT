@@ -233,6 +233,10 @@ class _ParentChildReplacementScreenState
               r['assigned_tutor_name'] == null)
             _row('Preferred tutor', '${r['preferred_tutor_name']}'),
           _row('Reason', '${r['reason'] ?? '-'}'),
+          if ('${r['description'] ?? ''}'.isNotEmpty)
+            _row('Student note', '${r['description']}'),
+          if (r['tutor_reject_reason'] != null)
+            _row('Tutor reject reason', '${r['tutor_reject_reason']}'),
           if (r['admin_remarks'] != null)
             _row('Admin decision', '${r['admin_remarks']}'),
           if (r['tutor_response'] != null)
@@ -241,6 +245,8 @@ class _ParentChildReplacementScreenState
             _row('Total classes', '${r['total_classes']}'),
           if (r['completed_classes'] != null)
             _row('Completed classes', '${r['completed_classes']}'),
+          if (r['remaining_classes'] != null)
+            _row('Remaining classes', '${r['remaining_classes']}'),
           if (r['transferred_classes'] != null &&
               (r['transferred_classes'] as num) > 0)
             _row('Remaining classes transferred', '${r['transferred_classes']}'),

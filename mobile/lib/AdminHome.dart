@@ -8,6 +8,8 @@ import 'package:house_of_tutor/AdminApprovedTutor.dart';
 import 'package:house_of_tutor/AdminTutor.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/AdminTutorMonitoring.dart';
+import 'package:house_of_tutor/AdminAllClasses.dart';
+import 'package:house_of_tutor/AdminComplaintManagement.dart';
 
 class AdminHome extends StatefulWidget {//StatefulWidget – Aisi screen jiska data change ho sakta hai.
   const AdminHome({super.key});
@@ -573,7 +575,14 @@ class _AdminHomeState extends State<AdminHome> {
                             Icons.meeting_room,
                         iconBackground:
                             const Color(0xffF3F0FF),
-                        onTap: () {},
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AdminAllClasses(),
+                            ),
+                          );
+                        },
                       ),
 
                       dashboardCard(
@@ -674,6 +683,39 @@ class _AdminHomeState extends State<AdminHome> {
                       ),
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 15),
+
+                // =================================================
+                // REVIEW COMPLAINTS
+                // =================================================
+
+                Card(
+                  margin: EdgeInsets.zero,
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xffFEF3C7),
+                      child: Icon(Icons.report_problem, color: Color(0xffB45309)),
+                    ),
+                    title: const Text(
+                      "Review complaints",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: const Text(
+                        "Inspect cases, respond, and update status"),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const AdminComplaintManagement(),
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 15),

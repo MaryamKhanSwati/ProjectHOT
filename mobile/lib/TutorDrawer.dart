@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/TutorRecord.dart';
 import 'package:house_of_tutor/ClassFeedbackScreens.dart';
 import 'package:house_of_tutor/TutorWorkload.dart';
 import 'package:house_of_tutor/NotificationSettings.dart';
@@ -292,6 +293,13 @@ class TutorDrawer extends StatelessWidget {
                 ),
 
                 drawerItem(
+                  icon: Icons.timer_outlined,
+                  title: "Punctuality & Warnings",
+                  onTap: () {
+                    pushPage(context, const TutorRecord());
+                  },
+                ),
+                drawerItem(
                   icon: Icons.schedule,
                   title: "Workload",
                   onTap: () {
@@ -304,7 +312,7 @@ class TutorDrawer extends StatelessWidget {
                 // screen stays in the stack and the back arrow works.
                 drawerItem(
                   icon: Icons.event_busy_outlined,
-                  title: "Student Leave",
+                  title: "Cancellation Requests",
                   onTap: () {
                     pushPage(
                       context,
@@ -316,7 +324,7 @@ class TutorDrawer extends StatelessWidget {
                 // TUTOR REPLACEMENT ASSIGNMENTS
                 drawerItem(
                   icon: Icons.swap_horiz_rounded,
-                  title: "Replacement Requests",
+                  title: "Replacement Assignments",
                   onTap: () {
                     pushPage(
                       context,
@@ -574,7 +582,7 @@ class TutorDrawer extends StatelessWidget {
                 // COMPLAINT
                 drawerItem(
                   icon: Icons.pages,
-                  title: "Complaint",
+                  title: "Complaints",
                   onTap: () {
                     pushPage(
                       context,
@@ -598,7 +606,7 @@ class TutorDrawer extends StatelessWidget {
                 // MARK AS DONE
                 drawerItem(
                   icon: Icons.feedback,
-                  title: "Mark As Done",
+                  title: "My Courses",
                   onTap: () {
                     pushPage(
                       context,
@@ -992,7 +1000,7 @@ class TutorDrawer extends StatelessWidget {
 //                 // screen stays in the stack and the back arrow works.
 //                 drawerItem(
 //                   icon: Icons.event_busy_outlined,
-//                   title: "Student Leave",
+//                   title: "Cancellation Requests",
 //                   onTap: () {
 //                     pushPage(
 //                       context,
@@ -1052,7 +1060,7 @@ class TutorDrawer extends StatelessWidget {
 //                 // COMPLAINT
 //                 drawerItem(
 //                   icon: Icons.pages,
-//                   title: "Complaint",
+//                   title: "Complaints",
 //                   onTap: () {
 //                     navigateToPage(
 //                       context,
@@ -1076,7 +1084,7 @@ class TutorDrawer extends StatelessWidget {
 //                 // MARK AS DONE
 //                 drawerItem(
 //                   icon: Icons.feedback,
-//                   title: "Mark As Done",
+//                   title: "My Courses",
 //                   onTap: () {
 //                     navigateToPage(
 //                       context,

@@ -91,7 +91,7 @@ class _GroupFeesSoFarState extends State<GroupFeesSoFar> {
                   AttendanceTitle('${fee['groupName']} · Rs. ${num2(fee['amount'])}'),
                   if (widget.parent) AttendanceNote('Child: ${fee['studentName']}'),
                   AttendanceNote('${fee['course']} · ${fee['sessions']} class(es) waiting'),
-                  const AttendanceNote('Payable once accepted (automatically after 3 days).'),
+                  const AttendanceNote('Payable once accepted (automatically if not answered).'),
                 ]),
             ],
           );

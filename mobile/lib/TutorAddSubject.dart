@@ -958,6 +958,7 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
         TextEditingController();
     final studyYearController = TextEditingController();
     final levelRates = <String, String>{};
+    final levelRanges = <String, Map<String, dynamic>>{};
     final extraSkills = <ExtraSkillEntry>[];
 
     String? selectedProgrammingLanguage;
@@ -1077,6 +1078,13 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
 
               if (levels.values.any((value) => value == null || value <= 0)) {
                 showFormError('Enter a valid hourly rate for each level.');
+                return;
+              }
+
+              final levelProblem =
+                  teachingLevelError(levels, levelRanges, grade: grade);
+              if (levelProblem != null) {
+                showFormError(levelProblem);
                 return;
               }
 
@@ -1275,7 +1283,14 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
                       const SizedBox(height: 14),
 
                       _fieldLabel('Levels you teach and hourly rate (PKR)'),
-                      LevelRateFields(courseId: courseId, values: levelRates),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: gradeController,
+                        builder: (_, gradeText, __) => LevelRateFields(
+                            courseId: courseId,
+                            values: levelRates,
+                            grade: gradeText.text,
+                            ranges: levelRanges),
+                      ),
 
                       const SizedBox(height: 22),
 
@@ -2488,7 +2503,9 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
               await openAttendancePage(
                   context,
                   TutorLevelsScreen(
-                      courseId: _toInt(course['course_id']), courseName: name));
+                      courseId: _toInt(course['course_id']),
+                      courseName: name,
+                      grade: grade.isEmpty ? null : grade));
               loadCourses(showLoader: false);
             },
             icon: const Icon(Icons.stairs_outlined, size: 17),

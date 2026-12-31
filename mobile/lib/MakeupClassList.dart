@@ -3,6 +3,7 @@ import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/IndividualMakeups.dart';
 import 'package:house_of_tutor/MakeupClassCreate.dart';
 import 'package:house_of_tutor/MakeupClassDetail.dart';
+import 'package:house_of_tutor/services/academic_service.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 
 // ====================================================================
@@ -25,6 +26,14 @@ class _MakeupClassListState extends State<MakeupClassList> {
   final _page = GlobalKey<AttendancePageState<List<MakeupClassItem>>>();
 
   bool get _isTutor => widget.role == AttendanceRole.tutor;
+
+  // Group make-ups are only for tutors who may mark group attendance
+  // (same check as the tutor drawer).
+  late final Future<bool> _canScheduleGroup = _isTutor
+      ? AcademicService.get('/api/Attendance/tutor/eligibility')
+          .then((data) => data is Map && data['canMarkGroupAttendance'] == true)
+          .catchError((_) => false)
+      : Future.value(false);
 
   Future<void> _open(Widget page) async {
     await openAttendancePage(context, page);
@@ -49,13 +58,19 @@ class _MakeupClassListState extends State<MakeupClassList> {
           ),
           const SizedBox(height: 14),
         ],
-        if (_isTutor) ...[
-          AttendanceButton(
-            title: 'Schedule Group Make-Up',
-            onPressed: () => _open(const MakeupClassCreate()),
+        if (_isTutor)
+          FutureBuilder<bool>(
+            future: _canScheduleGroup,
+            builder: (_, snapshot) => snapshot.data != true
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: AttendanceButton(
+                      title: 'Schedule Group Make-Up',
+                      onPressed: () => _open(const MakeupClassCreate()),
+                    ),
+                  ),
           ),
-          const SizedBox(height: 14),
-        ],
         if (items.isEmpty) const AttendanceEmpty('No make-up classes.'),
         ...items.map(_card),
       ],

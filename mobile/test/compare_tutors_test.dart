@@ -708,6 +708,8 @@ void main() {
     expect(find.text('Compare tutors'), findsNothing);
 
     // Select the first tutor -> hint that one more is needed.
+    await tester.ensureVisible(find.byKey(const ValueKey('compare-toggle-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('compare-toggle-1')));
     await tester.pumpAndSettle();
 

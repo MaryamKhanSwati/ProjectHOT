@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'package:flutter/material.dart';
 
 import 'package:house_of_tutor/CompareWidgets.dart';
@@ -417,17 +418,21 @@ class _FavouriteTutorsSectionState extends State<FavouriteTutorsSection> {
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              radius: 17,
-                              backgroundColor: const Color(0xFFE8F5F2),
-                              child: Text(
-                                _initials(name).isEmpty
-                                    ? 'T'
-                                    : _initials(name),
-                                style: const TextStyle(
-                                  color: FavouriteTutorColors.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
+                            TutorPhoto(
+                              url: favourite['profile_picture_url'],
+                              size: 34,
+                              fallback: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: const Color(0xFFE8F5F2),
+                                child: Text(
+                                  _initials(name).isEmpty
+                                      ? 'T'
+                                      : _initials(name),
+                                  style: const TextStyle(
+                                    color: FavouriteTutorColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ),
                             ),

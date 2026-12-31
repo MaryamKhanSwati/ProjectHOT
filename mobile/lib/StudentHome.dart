@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:house_of_tutor/LearningGoals.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/CourseRestrictionCards.dart';
 import 'package:house_of_tutor/TopicStudyBooking.dart';
@@ -1720,6 +1721,7 @@ class _StudentHomeState extends State<StudentHome> {
                             const StudentRestrictionCards(),
                             const StudyPlanCard(),
                             const StudentLessonCard(),
+                            const GoalsCard(),
                             const TopicHelpCard(),
                             buildSummaryCard(),
 

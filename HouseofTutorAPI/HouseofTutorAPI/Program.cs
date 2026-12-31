@@ -146,6 +146,7 @@ builder.Services.AddHostedService<UpcomingClassNotificationService>();
 builder.Services.AddHostedService<TutorRequestQueueService>();
 builder.Services.AddHostedService<ClassReminderService>();
 builder.Services.AddHostedService<AttendanceAutoAcceptService>();
+builder.Services.AddHostedService<TutorPerformanceService>();
 builder.Services.AddHostedService<CourseRestrictionService>();
 
 // BUILD
@@ -174,5 +175,8 @@ app.UseRateLimiter(); // acts only on endpoints with [EnableRateLimiting]
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+
+await HouseofTutorAPI.Services.Limits.Load(app.Services);
+HouseofTutorAPI.Services.ProfilePhotos.Use(app.Services.GetRequiredService<HouseofTutorAPI.Services.ProtectedFiles>());
 
 app.Run();

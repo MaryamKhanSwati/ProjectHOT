@@ -2,6 +2,8 @@ import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/MakeupClassDetail.dart';
+import 'package:house_of_tutor/TutorIndividualAttendance.dart'
+    show verificationBadge;
 import 'package:house_of_tutor/services/attendance_service.dart';
 
 // ====================================================================
@@ -89,6 +91,15 @@ class _AttendanceReportState extends State<AttendanceReport> {
               ),
               AttendanceNote(niceTimeRange(item.startTime, item.endTime)),
               AttendanceNote('Topics covered: ${TopicItem.names(item.topics)}'),
+              if (item.verificationStatus != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: verificationBadge(item.verificationStatus),
+                ),
+              ],
+              if (item.rejectionReason != null)
+                AttendanceNote('Rejected: ${item.rejectionReason}'),
             ],
           ),
       ];

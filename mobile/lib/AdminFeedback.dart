@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/PeriodGroups.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
@@ -677,15 +678,11 @@ class _AdminFeedbackState extends State<AdminFeedback> {
                 else if (filteredFeedbackList.isEmpty && loadError == null)
                   buildEmptyState()
                 else
-                  Column(
-                    children:
-                        filteredFeedbackList.map(
-                      (feedback) {
-                        return buildFeedbackCard(
-                          feedback,
-                        );
-                      },
-                    ).toList(),
+                  PeriodGroups<Map<String, dynamic>>(
+                    items: filteredFeedbackList,
+                    dateOf: (f) => f['date'],
+                    ratingOf: (f) => f['rating'],
+                    render: buildFeedbackCard,
                   ),
               ],
             ),

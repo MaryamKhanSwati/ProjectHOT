@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/AdminPerformance.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -104,7 +105,13 @@ class AdminTutorMonitoring extends StatefulWidget {
 }
 
 class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
-  static const _views = ['Monitored', 'All tutors', 'Restrictions', 'Rules'];
+  static const _views = [
+    'Monitored',
+    'All tutors',
+    'Reports',
+    'Restrictions',
+    'Rules'
+  ];
 
   final _text = TextEditingController();
   Timer? _timer;
@@ -166,7 +173,12 @@ class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
                 ),
                 if (_view == 'Restrictions')
                   RestrictionList(refreshKey: _refresh),
-                if (_view == 'Rules') const RestrictionRules(),
+                if (_view == 'Reports')
+                  AdminReports(key: ValueKey('reports-$_refresh')),
+                if (_view == 'Rules') ...const [
+                  RestrictionRules(),
+                  PerformanceRules(),
+                ],
                 if (_showsCases)
                   Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -268,6 +280,12 @@ class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
                     label:
                         'Monitoring: ${monitoringStatusLabel(t['openCase']['status'])}'),
             ]),
+            AttendanceButton(
+              title: 'Performance',
+              outlined: true,
+              onPressed: () => openAttendancePage(context,
+                  AdminTutorPerformance(tutorId: t['tutorId'] as int)),
+            ),
             if (t['openCase'] != null)
               AttendanceButton(
                 title: 'Open case',

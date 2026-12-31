@@ -79,7 +79,7 @@ public static class TopicStudy
                     && c.StartTime < end && start < c.EndTime))
                 return $"The student already has a group class on {when}.";
         if (tutor.TeachingMode == "Non-Visiting"
-            && (await db.LoadRoomBoard(date)).RoomFor(tutor.TutorId, 1, date, start, end) == null)
+            && (await db.LoadRoomBoard(date)).RoomFor(tutor.TutorId, date, start, end) == null)
             return $"No LT room is free on {when}.";
         return null;
     }
@@ -180,7 +180,7 @@ public static class TopicStudy
             foreach (var s in slots)
             {
                 ClassRules.TryClassTime(s.Time, out var start, out var end);
-                var room = (await db.LoadRoomBoard(s.Date)).RoomFor(tutor.TutorId, 1, s.Date, start, end);
+                var room = (await db.LoadRoomBoard(s.Date)).RoomFor(tutor.TutorId, s.Date, start, end);
                 if (room == null) return $"No LT room is free on {s.Date:ddd, dd MMM yyyy} {s.Time}.";
                 var booking = Scheduling.NewRecurringLtRoomBooking(new LtRoomOption { LtRoomId = room.LtRoomId },
                     tutor.TutorId, request.CourseId, request.StudentId, null, s.Date.DayOfWeek.ToString(), start, end);
@@ -198,6 +198,9 @@ public static class TopicStudy
     {
         var courses = await db.CourseTitles(rows.Select(r => r.CourseId));
         var topics = await db.TopicNames(rows.Select(r => r.TopicId));
+        var topicIds = rows.Select(r => r.TopicId).Distinct().ToList();
+        var special = (await db.CourseTopics.Where(t => topicIds.Contains(t.TopicId) && t.StudentId != null)
+            .Select(t => t.TopicId).ToListAsync()).ToHashSet();
         var tutors = await db.TutorNames(rows.Select(r => r.TutorId));
         var tutorIds = rows.Select(r => r.TutorId).Distinct().ToList();
         var studentIds = rows.Select(r => r.StudentId).Distinct().ToList();
@@ -238,7 +241,7 @@ public static class TopicStudy
                         problem = await db.SlotProblem(r.StudentId, tutor, s.Date, s.Time);
                         if (room && problem == null && ClassRules.TryClassTime(s.Time, out var start, out var end))
                         {
-                            var found = (await db.LoadRoomBoard(s.Date)).RoomFor(tutor.TutorId, 1, s.Date, start, end);
+                            var found = (await db.LoadRoomBoard(s.Date)).RoomFor(tutor.TutorId, s.Date, start, end);
                             name = found == null ? null : $"{found.RoomName} (capacity {found.Capacity})";
                         }
                     }
@@ -258,6 +261,7 @@ public static class TopicStudy
                 tutorName = tutors.GetValueOrDefault(r.TutorId),
                 courseName = courses.GetValueOrDefault(r.CourseId),
                 topicName = topics.GetValueOrDefault(r.TopicId, "Topic"),
+                isSpecial = special.Contains(r.TopicId),
                 r.Level,
                 r.Problem,
                 sessionCount = r.SessionCount,

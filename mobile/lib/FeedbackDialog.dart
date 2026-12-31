@@ -42,6 +42,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
   int _rating = 5;
   bool _submitting = false;
   String? _commentError;
+  String? _sendError;
 
   @override
   void dispose() {
@@ -58,9 +59,23 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _sendError = null;
+    });
 
-    await widget.onSubmit(_rating, comment);
+    // If sending throws, stay open so the typed comment is not lost.
+    try {
+      await widget.onSubmit(_rating, comment);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _sendError = '$error'.replaceFirst('Exception: ', '');
+        });
+      }
+      return;
+    }
 
     if (mounted) Navigator.pop(context);
   }
@@ -138,7 +153,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
             const SizedBox(height: 4),
             Text(
               widget.course,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, color: _muted),
             ),
@@ -303,6 +318,12 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                if (_sendError != null) ...[
+                  Text(_sendError!,
+                      style: const TextStyle(
+                          color: Color(0xFFB91C1C), fontSize: 13)),
+                  const SizedBox(height: 10),
+                ],
                 _buttons(),
               ],
             ),

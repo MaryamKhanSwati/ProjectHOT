@@ -74,11 +74,11 @@ class _TutorEndGroupState extends State<TutorEndGroup> {
               AttendanceCard(children: [
                 AttendanceTitle('${d['studentName']} · Rs. ${num2(d['amount'])}'),
                 AttendanceNote(
-                    '${niceDate('${d['classDate']}')}, ${niceTime('${d['startTime']}')}'
+                    '${niceDate('${d['classDate']}')}, ${niceTimeRange('${d['startTime']}', '${d['endTime']}')}'
                     '${d['kind'] == 'makeup' ? ' · Make-up class' : ''}'),
                 AttendanceNote(d['rejected'] == true
                     ? 'Rejected: correct the record, or wait for Admin.'
-                    : 'Waiting for the student (accepted after 3 days).'),
+                    : 'Waiting for the student (accepted automatically if not answered).'),
               ]),
             if (students.isNotEmpty) AttendanceSection('Total: Rs. ${num2(total)}'),
             if (!ended)

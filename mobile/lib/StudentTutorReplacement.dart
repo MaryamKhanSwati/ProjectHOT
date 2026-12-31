@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ProfilePhoto.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/TutorLeaveInfo.dart';
@@ -169,8 +170,19 @@ class _StudentTutorReplacementScreenState
                 _detailRow('Tutor response', '${request['tutor_response']}'),
               if (request['admin_remarks'] != null)
                 _detailRow('Admin remarks', '${request['admin_remarks']}'),
+              if (request['tutor_reject_reason'] != null)
+                _detailRow(
+                    'Tutor reject reason', '${request['tutor_reject_reason']}'),
+              if (request['total_classes'] != null)
+                _detailRow('Total classes', '${request['total_classes']}'),
+              if (request['completed_classes'] != null)
+                _detailRow(
+                    'Completed classes', '${request['completed_classes']}'),
               if (request['remaining_classes'] != null)
                 _detailRow('Remaining classes', '${request['remaining_classes']}'),
+              if (request['request_date'] != null)
+                _detailRow('Requested on',
+                    '${request['request_date']}'.split('T').first),
               if (request['transferred_classes'] != null &&
                   (request['transferred_classes'] as num) > 0)
                 _detailRow(
@@ -964,12 +976,16 @@ class RecommendedTutorCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                backgroundColor: const Color(0xFFE8F5F2),
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : 'T',
-                  style: const TextStyle(
-                      color: _primary, fontWeight: FontWeight.bold),
+              TutorPhoto(
+                url: tutor['profile_picture_url'],
+                size: 44,
+                fallback: CircleAvatar(
+                  backgroundColor: const Color(0xFFE8F5F2),
+                  child: Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : 'T',
+                    style: const TextStyle(
+                        color: _primary, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1024,7 +1040,7 @@ class RecommendedTutorCard extends StatelessWidget {
               if (mode.toLowerCase() == 'visiting')
                 _chip(Icons.place_outlined, distance, Colors.blueGrey),
               if (urgent)
-                _chip(Icons.bolt_rounded, 'Urgent Tutor / Double Fee',
+                _chip(Icons.bolt_rounded, 'Urgent Tutor / Extended Radius Fee',
                     Colors.deepOrange),
               _chip(Icons.schedule,
                   '${slots.length} matching slot(s)', Colors.teal),

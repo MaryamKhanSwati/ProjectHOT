@@ -71,7 +71,11 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
   Future<void> _decide(Map<String, dynamic> item, bool approve) async {
     final responseText = await showDialog<String>(
       context: context,
-      builder: (_) => _DecisionDialog(approve: approve),
+      builder: (_) => _DecisionDialog(
+        approve: approve,
+        subtitle:
+            '${item['courseName'] ?? 'Class'} · ${_date(item['classDate'])}',
+      ),
     );
 
     if (responseText == null || !mounted) return;
@@ -107,7 +111,7 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
     final visible = _items.where((e) => _filter == 'All' || (e['status']?.toString().toLowerCase() == _filter.toLowerCase())).toList();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isTutor ? 'Student Leave' : 'My Leave'),
+        title: Text('Cancellation Requests'),
         backgroundColor: _teal,
         foregroundColor: Colors.white,
         // BACK ARROW
@@ -119,7 +123,7 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
       ),
       body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(12, 14, 12, 6), child: Wrap(spacing: 8, children: statuses.map((s) => ChoiceChip(label: Text(s), selected: _filter == s, onSelected: (_) => setState(() => _filter = s), selectedColor: _teal.withOpacity(.18))).toList())),
+        Padding(padding: const EdgeInsets.fromLTRB(12, 14, 12, 6), child: Wrap(spacing: 8, children: statuses.map((s) => ChoiceChip(label: Text('$s (${_count(s)})'), selected: _filter == s, onSelected: (_) => setState(() => _filter = s), selectedColor: _teal.withOpacity(.18))).toList())),
         Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null
           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), ElevatedButton(onPressed: _load, child: const Text('Retry'))]))
           : visible.isEmpty ? Center(child: Text(_filter == 'All' ? 'No cancellation requests yet.' : 'No $_filter requests.', style: const TextStyle(color: Colors.black54)))
@@ -129,9 +133,18 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
     );
   }
 
+  int _count(String status) => _items
+      .where((e) =>
+          status == 'All' ||
+          (e['status'] ?? 'Pending').toString().toLowerCase() ==
+              status.toLowerCase())
+      .length;
+
   Widget _card(Map<String, dynamic> item) {
     final status = (item['status'] ?? 'Pending').toString();
-    final fee = (item['cancellationFee'] ?? 0).toString();
+    final fee = (num.tryParse('${item['cancellationFee'] ?? 0}') ?? 0)
+        .toStringAsFixed(2);
+    final day = (item['day'] ?? '').toString().trim();
     final currency = (item['currency'] ?? 'PKR').toString();
     final pending = status.toLowerCase() == 'pending';
     final initiatedByTutor = (item['initiatedByRole'] ?? 'Student').toString().toLowerCase() == 'tutor';
@@ -145,7 +158,7 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
         const SizedBox(height: 12),
         _line(widget.isTutor ? 'Student' : 'Tutor', (item[widget.isTutor ? 'studentName' : 'tutorName'] ?? '—').toString()),
         _line('Requested by', initiatedByTutor ? 'Tutor' : 'Student'),
-        _line('Class', '${_date(item['classDate'])}  ·  ${(item['time'] ?? 'Time not set')}'),
+        _line('Class', '${_date(item['classDate'])}  ·  ${day.isEmpty ? '' : '$day  ·  '}${(item['time'] ?? 'Time not set')}'),
         _line('Reason', (item['reason'] ?? '').toString()),
         _line('Late cancellation', item['isLate'] == true ? 'Yes' : 'No'),
         _line('Fee', '$currency $fee'),
@@ -174,9 +187,10 @@ class _ClassCancellationRequestsScreenState extends State<ClassCancellationReque
 // ============================================================
 
 class _DecisionDialog extends StatefulWidget {
-  const _DecisionDialog({required this.approve});
+  const _DecisionDialog({required this.approve, required this.subtitle});
 
   final bool approve;
+  final String subtitle;
 
   @override
   State<_DecisionDialog> createState() => _DecisionDialogState();
@@ -201,6 +215,8 @@ class _DecisionDialogState extends State<_DecisionDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(widget.subtitle, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
           Text(approve ? 'The class will be marked Cancelled.' : 'The class will remain scheduled.'),
           const SizedBox(height: 12),
           TextField(
@@ -348,7 +364,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
 //     final statuses = ['All', 'Pending', 'Approved', 'Rejected'];
 //     final visible = _items.where((e) => _filter == 'All' || (e['status']?.toString().toLowerCase() == _filter.toLowerCase())).toList();
 //     return Scaffold(
-//       appBar: AppBar(title: Text(widget.isTutor ? 'Student Leave' : 'My Leave'), backgroundColor: _teal, foregroundColor: Colors.white, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+//       appBar: AppBar(title: Text('Cancellation Requests'), backgroundColor: _teal, foregroundColor: Colors.white, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
 //       body: Column(children: [
 //         Padding(padding: const EdgeInsets.fromLTRB(12, 14, 12, 6), child: Wrap(spacing: 8, children: statuses.map((s) => ChoiceChip(label: Text(s), selected: _filter == s, onSelected: (_) => setState(() => _filter = s), selectedColor: _teal.withOpacity(.18))).toList())),
 //         Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/LocationMap.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -430,6 +431,13 @@ class _StudentProfileState extends State<TutorStudentProfile> {
             label: "Primary Location",
             value: getValue("location"),
             isLast: true,
+          ),
+
+          const SizedBox(height: 10),
+
+          LocationView(
+            latitude: getValue("latitude"),
+            longitude: getValue("longitude"),
           ),
         ],
       ),

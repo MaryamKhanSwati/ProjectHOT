@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/Punctuality.dart';
 import 'package:house_of_tutor/ReceiptButton.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -1530,6 +1531,8 @@ class _ParentChildFeeState extends State<ParentChildFee> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Page heading
+                          FeeChoices(
+                              showSettled: true, onChanged: fetchChildrenFee),
                           const Text(
                             'Family Statement',
                             style: TextStyle(

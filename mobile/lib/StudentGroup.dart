@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/services/limits.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
@@ -285,7 +286,8 @@ class StudyGroupItem {
   factory StudyGroupItem.fromJson(Map<String, dynamic> json) {
     final int maxRaw =
         _toInt(_pick(json, ['maxStudents', 'MaxStudents', 'max_students']));
-    final int max = maxRaw == 0 ? 10 : maxRaw;
+    final int max =
+        maxRaw == 0 ? limitOf('studentsPerGroup').toInt() : maxRaw;
 
     final int total = _toInt(_pick(json, [
       'totalMembers',
@@ -385,7 +387,7 @@ class GroupInvitationItem {
       invitationDate: _str(json['invitationDate'], ''),
       status: _str(json['invitationStatus'], 'Pending'),
       totalMembers: _toInt(json['totalMembers']),
-      maxStudents: maxRaw == 0 ? 10 : maxRaw,
+      maxStudents: maxRaw == 0 ? limitOf('studentsPerGroup').toInt() : maxRaw,
       weeklyClasses: list is List
           ? [for (final item in list) if (item is Map) slot(item)]
           : [
@@ -446,6 +448,9 @@ class _StudentGroupState extends State<StudentGroup> {
   @override
   void initState() {
     super.initState();
+    loadLimits().then((_) {
+      if (mounted) setState(() {});
+    });
     fetchMyGroups();
     fetchInvitations();
     fetchTutors();
@@ -590,6 +595,17 @@ class _StudentGroupState extends State<StudentGroup> {
   // ============================================================
   // ACCEPT / REJECT INVITATION
   // ============================================================
+
+  Future<void> _confirmResponse(
+      GroupInvitationItem inv, bool accept) async {
+    final yes = await confirmAcademic(
+        context,
+        accept ? 'Accept Invitation' : 'Reject Invitation',
+        accept
+            ? 'Do you want to join "${inv.groupName}"?'
+            : 'Do you want to reject the invitation for "${inv.groupName}"?');
+    if (yes && mounted) await respondToInvitation(inv, accept);
+  }
 
   Future<void> respondToInvitation(
     GroupInvitationItem inv,
@@ -1024,8 +1040,8 @@ class _StudentGroupState extends State<StudentGroup> {
   Widget _buildGroupCard(StudyGroupItem g) {
     final double progress =
         g.maxStudents == 0 ? 0 : (g.totalMembers / g.maxStudents).clamp(0, 1);
-    final bool canLeave =
-        !g.isCreator && g.status.toLowerCase() != 'completed';
+    // Every member, including the creator, may leave.
+    final bool canLeave = g.status.toLowerCase() != 'completed';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1280,7 +1296,7 @@ class _StudentGroupState extends State<StudentGroup> {
                 child: OutlinedButton(
                   style: _outlinedStyle(Colors.red.shade700),
                   onPressed:
-                      anyBusy ? null : () => respondToInvitation(inv, false),
+                      anyBusy ? null : () => _confirmResponse(inv, false),
                   child: rejecting
                       ? spinner(Colors.red.shade700)
                       : const Text('Reject'),
@@ -1291,7 +1307,7 @@ class _StudentGroupState extends State<StudentGroup> {
                 child: FilledButton(
                   style: _filledStyle(),
                   onPressed:
-                      anyBusy ? null : () => respondToInvitation(inv, true),
+                      anyBusy ? null : () => _confirmResponse(inv, true),
                   child: accepting
                       ? spinner(Colors.white)
                       : const Text('Accept'),
@@ -1323,17 +1339,17 @@ class _StudentGroupState extends State<StudentGroup> {
             color: _tint,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Row(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline, color: _primary, size: 18),
-              SizedBox(width: 10),
+              const Icon(Icons.info_outline, color: _primary, size: 18),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Only your approved Non-Visiting tutors and courses with '
                   'accepted requests are available. You will automatically '
-                  'be the first member. Each group can contain up to 10 '
-                  'active students.',
+                  'be the first member. Each group can contain up to '
+                  '${limitOf('studentsPerGroup')} active students.',
                   style:
                       TextStyle(fontSize: 12.5, height: 1.5, color: _dark),
                 ),
@@ -1351,7 +1367,7 @@ class _StudentGroupState extends State<StudentGroup> {
               _label('Group Name *'),
               TextField(
                 controller: nameController,
-                maxLength: 60,
+                maxLength: 100,
                 textCapitalization: TextCapitalization.words,
                 style: const TextStyle(fontSize: 14, color: _dark),
                 decoration: InputDecoration(
@@ -1820,7 +1836,13 @@ class _StudentGroupClassmatesState extends State<StudentGroupClassmates> {
             style: _filledStyle(),
             onPressed: (adding || remainingSlots <= 0 || studentId == 0)
                 ? null
-                : () => addMember(studentId),
+                : () async {
+                    if (await confirmAcademic(context, 'Send Group Invitation',
+                            'Do you want to send a group invitation to $name?') &&
+                        mounted) {
+                      await addMember(studentId);
+                    }
+                  },
             icon: adding
                 ? const SizedBox(
                     width: 14,

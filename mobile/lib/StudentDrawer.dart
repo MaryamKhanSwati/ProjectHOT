@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/StudentTutorReplacement.dart' show StudentTutorReplacementScreen;
+import 'package:house_of_tutor/LearningGoals.dart';
 import 'package:house_of_tutor/TopicStudy.dart';
 import 'package:house_of_tutor/NotificationSettings.dart';
 import 'package:house_of_tutor/HelpCenter.dart';
@@ -277,14 +279,27 @@ class StudentDrawer extends StatelessWidget {
                     },
                   ),
 
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.swap_horiz,
+                    title: "Tutor Replacement",
+                    subtitle: "Request a new tutor and track the transfer status",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => const StudentTutorReplacementScreen(),
+                      ));
+                    },
+                  ),
+
                   // ===================================================
                   // CANCELLATION REQUESTS
                   // ===================================================
                   _buildDrawerTile(
                     context,
                     icon: Icons.event_busy_outlined,
-                    title: "My Leave",
-                    subtitle: "Classes you took leave from",
+                    title: "Cancellation Requests",
+                    subtitle: "Track your class cancellation requests and decisions",
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(context, MaterialPageRoute(
@@ -428,6 +443,20 @@ class StudentDrawer extends StatelessWidget {
 
                   _buildDrawerTile(
                     context,
+                    icon: Icons.flag_outlined,
+                    title: "My Learning Goals",
+                    subtitle: "Weekly and monthly targets, progress and badges",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const LearningGoals()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
                     icon: Icons.insights,
                     title: "My Performance",
                     subtitle: "Attendance, marks and learning progress",
@@ -500,8 +529,8 @@ class StudentDrawer extends StatelessWidget {
                   _buildDrawerTile(
                     context,
                     icon: Icons.how_to_reg_outlined,
-                    title: "Confirm Attendance",
-                    subtitle: "Accept or reject your attendance",
+                    title: "Verify Attendance",
+                    subtitle: "Confirm or reject the attendance your tutor submitted",
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
@@ -637,8 +666,8 @@ class StudentDrawer extends StatelessWidget {
              _buildDrawerTile(
                     context,
                     icon: Icons.history_rounded,
-                    title: "Complaint",
-                    subtitle: "Complaint System",
+                    title: "Complaints",
+                    subtitle: "Submit a complaint and follow Admin review",
 
                     onTap: () {
                       Navigator.pop(context);
@@ -660,7 +689,7 @@ class StudentDrawer extends StatelessWidget {
                     context,
                     icon: Icons.alarm_outlined,
                     title: "Class Reminders",
-                    subtitle: "Reminders 15 min before class",
+                    subtitle: "See upcoming class reminders and acknowledge them",
 
                     onTap: () {
                       Navigator.pop(context);

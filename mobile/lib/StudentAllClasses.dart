@@ -959,6 +959,15 @@ class _StudentAllClassesState extends State<StudentAllClasses> {
             value: time,
           ),
 
+          if (_text(cls['group_name'], '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildInfoRow(
+              icon: Icons.groups_outlined,
+              title: 'Group',
+              value: _text(cls['group_name'], ''),
+            ),
+          ],
+
           if (_text(cls['lt_room_name'], '').isNotEmpty) ...[
             const SizedBox(height: 8),
             _buildInfoRow(

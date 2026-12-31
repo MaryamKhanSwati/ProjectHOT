@@ -11,6 +11,7 @@ import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/LoginScreen.dart';
 import 'package:house_of_tutor/NotificationBell.dart';
 import 'ParentChildDetail.dart';
+import 'package:house_of_tutor/ParentMakeupUpdates.dart';
 
 class ParentDashboard extends StatefulWidget {
   const ParentDashboard({Key? key}) : super(key: key);
@@ -215,7 +216,25 @@ class _ParentDashboardState extends State<ParentDashboard> {
   // LOGOUT
   // =========================================================
 
-  void _logout() {
+  Future<void> _logout() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (context) => const LoginScreen(),
@@ -399,6 +418,9 @@ class _ParentDashboardState extends State<ParentDashboard> {
                     CrossAxisAlignment.start,
 
                 children: [
+                  const MakeupUpdatesBanner(),
+                  const SizedBox(height: 10),
+
                   const Text(
                     'My Children',
                     style: TextStyle(
