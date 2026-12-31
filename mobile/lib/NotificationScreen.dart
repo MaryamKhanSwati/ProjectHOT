@@ -1,3 +1,12 @@
+import 'package:house_of_tutor/AdminTutorMonitoring.dart';
+import 'package:house_of_tutor/StudentHome.dart';
+import 'package:house_of_tutor/TutorHome.dart';
+import 'package:house_of_tutor/TopicStudy.dart';
+import 'package:house_of_tutor/MyFeedbackScreen.dart';
+import 'package:house_of_tutor/ClassFeedbackScreens.dart';
+import 'package:house_of_tutor/ParentChatScreens.dart';
+import 'package:house_of_tutor/TicketDetail.dart';
+import 'package:house_of_tutor/StudyMaterials.dart';
 import 'package:house_of_tutor/Announcements.dart';
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
@@ -25,11 +34,21 @@ import 'package:house_of_tutor/services/attendance_service.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/in_app_notification_service.dart';
 import 'package:house_of_tutor/EarlyWarnings.dart';
+import 'package:house_of_tutor/FinalQuizPerformance.dart';
+import 'package:house_of_tutor/LessonDetail.dart';
+import 'package:house_of_tutor/StudentFinalQuiz.dart';
+import 'package:house_of_tutor/TutorLessons.dart';
 import 'package:house_of_tutor/StudyPlan.dart';
 
 /// Category chip and icon of each notification type.
 const Map<String, (String, IconData)> _typeInfo = {
   'announcement': ('Announcement', Icons.campaign),
+  'passwordreset': ('Account', Icons.lock_reset),
+  'supportreply': ('Support', Icons.support_agent),
+  'parentmessage': ('Message', Icons.forum),
+  'studymaterial': ('Study material', Icons.folder_open),
+  'feedbackreply': ('Feedback', Icons.rate_review),
+  'classfeedback': ('Class feedback', Icons.fact_check),
   'tutorleave': ('Schedule', Icons.beach_access),
   'tutormonitoring': ('Account', Icons.admin_panel_settings),
   'studyreminder': ('Study plan', Icons.event_available),
@@ -204,6 +223,47 @@ class _NotificationScreenState extends State<NotificationScreen>
     final route = (item.actionRoute ?? '').toLowerCase();
     final type = item.notificationType.toLowerCase();
 
+    // Support tickets, parent messages, study material and feedback.
+    final linkedId = item.actionId;
+    if (route == 'studentmaterials' && role == 'student') {
+      return const StudentMaterials();
+    }
+    // Topic study, course restrictions and topic feedback.
+    if (route == 'topicstudy' && role == 'student') {
+      return const TopicStudyScreen();
+    }
+    if (route == 'tutortopicrequests' && role == 'tutor') {
+      return const TutorStudentRequest();
+    }
+    if (route == 'tutorrestrictions' && role == 'tutor') {
+      return const TutorHome();
+    }
+    if (route == 'studentrestrictions' && role == 'student') {
+      return const StudentHome();
+    }
+    if (route == 'adminrestrictions' && role == 'admin') {
+      return const AdminTutorMonitoring(initialView: 'Restrictions');
+    }
+    if (route == 'topicfeedback' && (role == 'student' || role == 'tutor')) {
+      return const MyFeedbackScreen(initialTab: 'Topics');
+    }
+    if (linkedId != null) {
+      if (route == 'supportticketdetail') {
+        return TicketDetail(ticketId: linkedId);
+      }
+      if (route == 'parentchatthread' &&
+          (role == 'parent' || role == 'tutor')) {
+        return ParentChatThread(otherUserId: linkedId);
+      }
+      if (route == 'feedbackdetail') return FeedbackDetailScreen(linkedId);
+      if (route == 'classfeedbackdetail') {
+        return ClassFeedbackDetail(feedbackId: linkedId);
+      }
+      if (route == 'parentclassfeedback' && role == 'parent') {
+        return ClassFeedbackHistory(role: 'parent', studentId: linkedId);
+      }
+    }
+
     if ((route == 'announcements' || type == 'announcement') && role != 'admin') {
       return AnnouncementsScreen(isParent: role == 'parent');
     }
@@ -221,6 +281,9 @@ class _NotificationScreenState extends State<NotificationScreen>
     }
     if (route == 'studyplan' && role == 'student') {
       return const StudyPlan();
+    }
+    if (route == 'tutorlessons' && role == 'tutor') {
+      return const TutorLessons();
     }
     if (route == 'tutorearnings' && role == 'tutor') {
       return const TutorEarningsDashboard();
@@ -260,6 +323,19 @@ class _NotificationScreenState extends State<NotificationScreen>
     // Assessments, results and progress reports.
     final academicId = item.actionId;
     if (academicId != null) {
+      // Lesson plans and final quizzes.
+      if (route == 'lessondetail' && (role == 'student' || role == 'tutor')) {
+        return LessonDetail(lessonId: academicId);
+      }
+      if (route == 'studentfinalquiz' && role == 'student') {
+        return StudentFinalQuiz(quizId: academicId);
+      }
+      if (route == 'studentfinalquizperformance' && role == 'student') {
+        return FinalQuizPerformance(quizId: academicId);
+      }
+      if (route == 'tutorfinalquizperformance' && role == 'tutor') {
+        return FinalQuizPerformance(attemptId: academicId);
+      }
       if (route == 'studentassessment' && role == 'student') {
         return StudentAssessmentDetail(assessmentId: academicId);
       }

@@ -3,7 +3,7 @@
   "profiles": {
     "http": {
       "commandName": "Project",
-      "dotnetRunMessages": true,
+      "dotnetRunMessages": true,clcl
       "launchBrowser": true,
       "applicationUrl": "http://0.0.0.0:5095",
       "environmentVariables": {

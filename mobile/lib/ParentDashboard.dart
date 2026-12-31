@@ -1,3 +1,6 @@
+import 'package:house_of_tutor/NotificationSettings.dart';
+import 'package:house_of_tutor/HelpCenter.dart';
+import 'package:house_of_tutor/ParentChatScreens.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
@@ -310,6 +313,13 @@ class _ParentDashboardState extends State<ParentDashboard> {
             icon: const Icon(Icons.more_vert, color: Colors.black87),
             onSelected: (page) => openAttendancePage(context, page),
             itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: ParentChatList(),
+                  child: Text('Messages with Tutors')),
+              PopupMenuItem(value: HelpCenter(), child: Text('Help Center')),
+              PopupMenuItem(
+                  value: NotificationSettings(),
+                  child: Text('Notification Settings')),
               PopupMenuItem(
                 value: ComplaintUserScreen(isParent: true),
                 child: Text('Complaints'),

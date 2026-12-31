@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
+import 'package:house_of_tutor/ExtraSkills.dart';
 import 'package:house_of_tutor/TeachingLevels.dart';
 import 'package:flutter/services.dart';
 import 'package:house_of_tutor/TutorDrawer.dart';
@@ -41,6 +42,9 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
   List<Map<String, dynamic>> myCourses = [];
   List<Map<String, dynamic>> availableCourses = [];
   List<Map<String, dynamic>> programmingLanguages = [];
+
+  /// Extra skills of all subjects, as `my-courses` returns them.
+  List<Map<String, dynamic>> savedExtraSkills = [];
 
   /// This tutor's TeachingMode from the backend ('Visiting' /
   /// 'Non-Visiting', '' when unknown). Set in [loadCourses] from the
@@ -790,6 +794,8 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
         myCourses = myList;
         availableCourses = availableList;
         programmingLanguages = languageList;
+        savedExtraSkills =
+            myData is Map ? rows(myData['extra_skills']) : [];
         isLoading = false;
       });
     } catch (e) {
@@ -826,6 +832,7 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
     required double adminMinRate,
     required double adminMaxRate,
     required File transcriptFile,
+    List<ExtraSkillEntry> extraSkills = const [],
   }) async {
 
     if (!await transcriptFile.exists()) {
@@ -884,8 +891,13 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
       final response = await ApiClient.uploadFile(
         '/api/Tutor/add-courses',
         file: transcriptFile,
-        fields: fields,
+        fields: {
+          ...fields,
+          ...extraSkillFields(extraSkills, 'Courses[0].ExtraSkills'),
+        },
         fileFieldName: 'Courses[0].TranscriptFile',
+        extraFiles:
+            extraSkillFiles(extraSkills, 'Courses[0].ExtraSkills'),
       );
 
       debugPrint('========================================');
@@ -946,6 +958,7 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
         TextEditingController();
     final studyYearController = TextEditingController();
     final levelRates = <String, String>{};
+    final extraSkills = <ExtraSkillEntry>[];
 
     String? selectedProgrammingLanguage;
 
@@ -1093,6 +1106,13 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
                 return;
               }
 
+              final extraSkillsError = checkExtraSkills(extraSkills);
+
+              if (extraSkillsError != null) {
+                showFormError(extraSkillsError);
+                return;
+              }
+
               setDialogState(() {
                 isSaving = true;
                 formError = null;
@@ -1122,6 +1142,7 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
                 adminMinRate: minRate,
                 adminMaxRate: maxRate,
                 transcriptFile: selectedTranscript!,
+                extraSkills: extraSkills,
               );
 
               if (!dialogContext.mounted) return;
@@ -1387,6 +1408,14 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
                             selectedTranscript = null;
                           });
                         },
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // EXTRA SKILLS (OPTIONAL)
+                      ExtraSkillsSection(
+                        skills: extraSkills,
+                        enabled: !isSaving,
                       ),
 
                       if (formError != null) ...[
@@ -2398,6 +2427,11 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
 
     final evidence = course['transcript_evidence'];
 
+    final courseId = _toInt(course['course_id']);
+    final skills = savedExtraSkills
+        .where((skill) => _toInt(skill['course_id']) == courseId)
+        .toList();
+
     final isRejected =
         _isRejectedStatus(verificationStatus) ||
         _isRejectedStatus(transcriptStatus);
@@ -2665,6 +2699,31 @@ class _TutorAddSubjectState extends State<TutorAddSubject> {
               '${course['levels'] ?? ''}'.isEmpty
                   ? 'Beginner: Rs. ${_formatRate(rate)}'
                   : '${course['levels']}'),
+
+          // EXTRA SKILLS
+          if (skills.isNotEmpty)
+            _informationRow('Extra Skills',
+                skills.map((skill) => skill['skill_name']).join(', ')),
+
+          TextButton(
+            onPressed: () async {
+              final saved = await showEditExtraSkillsDialog(
+                context,
+                courseId: courseId,
+                courseName: name,
+                saved: skills,
+              );
+              if (saved && mounted) loadCourses(showLoader: false);
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: primaryColor,
+              padding: EdgeInsets.zero,
+            ),
+            child: Text(
+              skills.isEmpty ? 'Add extra skills' : 'Edit extra skills',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
 
           const SizedBox(height: 16),
 

@@ -512,6 +512,10 @@ class _AdminComplaintDetailsScreenState
   Map<String, dynamic> complaint = {};
   List<dynamic> history = [];
 
+  // Only upheld complaints count towards restricting the tutor's course.
+  bool upheld = false;
+  bool serious = false;
+
   String selectedStatus = 'Pending';
 
   final TextEditingController responseController =
@@ -561,6 +565,10 @@ class _AdminComplaintDetailsScreenState
 
         responseController.text =
             complaint['admin_response'] ?? '';
+
+        final flags = body['flags'];
+        upheld = flags is Map && flags['is_upheld'] == true;
+        serious = flags is Map && flags['is_serious'] == true;
       } else {
         throw Exception(
           body['message'] ?? 'Unable to load complaint',
@@ -596,6 +604,8 @@ class _AdminComplaintDetailsScreenState
         {
           'status': selectedStatus,
           'admin_response': responseController.text.trim(),
+          'is_upheld': selectedStatus == 'Resolved' && upheld,
+          'is_serious': serious,
         },
       );
 
@@ -867,6 +877,22 @@ class _AdminComplaintDetailsScreenState
             ),
 
             const SizedBox(height: 12),
+
+            if (selectedStatus == 'Resolved')
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Complaint upheld'),
+                value: upheld,
+                activeThumbColor: primary,
+                onChanged: (value) => setState(() => upheld = value),
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Serious'),
+              value: serious,
+              activeThumbColor: primary,
+              onChanged: (value) => setState(() => serious = value),
+            ),
 
             SizedBox(
               height: 50,

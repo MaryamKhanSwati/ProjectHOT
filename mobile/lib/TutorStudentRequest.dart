@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/TutorTopicRequests.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -133,6 +134,9 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
   // FETCH REQUESTS API
   // GET: /api/Tutor/my-requests
   // =========================================================
+
+  /// Counts pull-to-refresh, so the topic requests reload with the list.
+  int _pulls = 0;
 
   Future<void> fetchRequests({bool showLoader = true}) async {
     if (!mounted) return;
@@ -1401,6 +1405,10 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TutorTopicRequests(refreshKey: _pulls),
+        ),
         SizedBox(
           height: MediaQuery.of(context).size.height * 0.30,
         ),
@@ -1536,7 +1544,10 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
       body: SafeArea(
         child: RefreshIndicator(
           color: primaryColor,
-          onRefresh: () => fetchRequests(showLoader: false),
+          onRefresh: () {
+            _pulls++;
+            return fetchRequests(showLoader: false);
+          },
 
           child: isLoading
               ? const Center(
@@ -1546,15 +1557,14 @@ class _TutorStudentRequestState extends State<TutorStudentRequest> {
                 )
               : requestsList.isEmpty
                   ? buildEmptyView()
-                  : ListView.builder(
+                  : ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(12),
-                      itemCount: requestsList.length,
-                      itemBuilder: (context, index) {
-                        return buildRequestCard(
-                          requestsList[index],
-                        );
-                      },
+                      children: [
+                        TutorTopicRequests(refreshKey: _pulls),
+                        for (final request in requestsList)
+                          buildRequestCard(request),
+                      ],
                     ),
         ),
       ),

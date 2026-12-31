@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/PaymentHistory.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1110,6 +1111,10 @@ class _StudentMyFeeState extends State<StudentMyFee> {
               ],
             ),
             if (feeId != null) FeeClasses(feeId: feeId),
+            PaymentHistory(
+              payments: course['payments'] ?? course['Payments'],
+              money: money,
+            ),
             if (showActions) ...[
               const SizedBox(height: 16),
               if (isFullyPaid)

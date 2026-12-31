@@ -1550,6 +1550,166 @@ END;
 
 COMMIT TRANSACTION;
 
+--new queries
+-- Requests to study one topic of a course. Safe to run more than once. No existing row is changed.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+IF OBJECT_ID('dbo.Topic_Study_Request') IS NULL
+CREATE TABLE dbo.Topic_Study_Request (
+    topic_request_id int IDENTITY(1,1) PRIMARY KEY,
+    student_id       int NOT NULL REFERENCES dbo.Student(student_id),
+    tutor_id         int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id        int NOT NULL REFERENCES dbo.Course(course_id),
+    topic_id         int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    level            varchar(20) NOT NULL,
+    problem          nvarchar(1000) NULL,
+    sessions         int NOT NULL CHECK (sessions BETWEEN 1 AND 8),   -- one hour each
+    hourly_rate      decimal(10,2) NOT NULL,                          -- fixed when sent
+    fee_multiplier   decimal(4,2) NOT NULL,
+    estimated_fee    decimal(10,2) NOT NULL,
+    status           varchar(10) NOT NULL
+        CHECK (status IN ('Pending','Suggested','Accepted','Rejected','Cancelled','Expired')),
+    reason           nvarchar(500) NULL,                              -- rejection or tutor's note
+    request_group_id int NULL REFERENCES dbo.Request_Group(request_group_id),  -- the booked classes
+    created_at       datetime2(0) NOT NULL,                           -- UTC
+    responded_at     datetime2(0) NULL
+);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Topic_Study_Request_Open')
+CREATE UNIQUE INDEX UX_Topic_Study_Request_Open ON dbo.Topic_Study_Request(student_id, topic_id)
+    WHERE status IN ('Pending','Suggested');
+
+IF OBJECT_ID('dbo.Topic_Study_Session') IS NULL
+CREATE TABLE dbo.Topic_Study_Session (
+    session_id       int IDENTITY(1,1) PRIMARY KEY,
+    topic_request_id int NOT NULL REFERENCES dbo.Topic_Study_Request(topic_request_id) ON DELETE CASCADE,
+    class_date       date NOT NULL,
+    time             varchar(20) NOT NULL,
+    is_suggestion    bit NOT NULL DEFAULT 0                           -- 1: offered by the tutor
+);
+
+-- The Notification table only accepts listed types: add the one for topic study.
+DECLARE @name sysname, @definition nvarchar(max);
+SELECT @name = name, @definition = definition FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
+IF @name IS NOT NULL AND @definition NOT LIKE '%''TopicStudy''%'
+BEGIN
+    DECLARE @sql nvarchar(max) =
+        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
+        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
+        N' CHECK (' + @definition + N' OR [notification_type]=''TopicStudy'');';
+    EXEC sys.sp_executesql @sql;
+END;
+
+COMMIT TRANSACTION;
+PRINT N'Topic study requests are ready.';
+GO
+
+
+
+-- Topic-wise feedback between tutor and student. Safe to run more than once.
+IF OBJECT_ID('dbo.Topic_Feedback') IS NULL
+CREATE TABLE dbo.Topic_Feedback (
+    topic_feedback_id int IDENTITY(1,1) PRIMARY KEY,
+    student_id  int NOT NULL REFERENCES dbo.Student(student_id),
+    tutor_id    int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id   int NOT NULL REFERENCES dbo.Course(course_id),
+    topic_id    int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    class_kind  varchar(10) NOT NULL CHECK (class_kind IN ('Individual','Group','Makeup')),
+    class_id    int NOT NULL,          -- attendance / group class / make-up class id, by kind
+    class_date  date NOT NULL,
+    feedback_by varchar(10) NOT NULL CHECK (feedback_by IN ('Student','Tutor')),
+    rating      int NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment     varchar(255) NOT NULL,
+    feedback_date datetime NOT NULL,   -- UTC, as in Feedback
+    CONSTRAINT UX_Topic_Feedback UNIQUE (class_kind, class_id, topic_id, student_id, feedback_by)
+);
+GO
+
+-- The Notification table only accepts listed types: add the one for topic feedback.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+DECLARE @name sysname, @definition nvarchar(max);
+SELECT @name = name, @definition = definition FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
+IF @name IS NOT NULL AND @definition NOT LIKE '%''TopicFeedback''%'
+BEGIN
+    DECLARE @sql nvarchar(max) =
+        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
+        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
+        N' CHECK (' + @definition + N' OR [notification_type]=''TopicFeedback'');';
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    EXEC sys.sp_executesql @sql;
+    COMMIT TRANSACTION;
+END;
+GO
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-- Topics the tutor chose for a one-to-one make-up. Safe to run more than once. No existing table or row is changed.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET NOCOUNT ON;
+
+IF OBJECT_ID('dbo.Request_Makeup_Topic') IS NULL
+CREATE TABLE dbo.Request_Makeup_Topic (
+    request_id int NOT NULL REFERENCES dbo.Request(request_id) ON DELETE CASCADE,  -- the make-up class
+    topic_id   int NOT NULL REFERENCES dbo.Course_Topic(topic_id),
+    PRIMARY KEY (request_id, topic_id)
+);
+PRINT N'One-to-one make-up topics are ready.';
+GO
+
+-- Corrects three tutors saved with Saddar, Rawalpindi coordinates (33.5973, 73.0479)
+-- although their location is a different area. New points are approximate area centres.
+-- Safe to run more than once: a row is changed only while it still has the old point.
+--
+-- Note: tutor 4 has a teaching radius of 0, so after this they no longer appear in the
+-- visiting search of a student in Saddar.
+
+SELECT tutor_id, location, Latitude, Longitude, radius
+FROM Tutor WHERE tutor_id IN (1, 4, 14);
+
+UPDATE t
+SET t.Latitude = v.NewLat,
+    t.Longitude = v.NewLng
+FROM Tutor t
+JOIN (VALUES
+    (4,  'F-10, Islamabad',           33.695, 73.010),
+    (1,  'Satellite Town, Rawalpindi', 33.640, 73.063),
+    (14, 'Rehmanabad, Rawalpindi',     33.631, 73.068)
+) AS v (TutorId, Area, NewLat, NewLng)
+    ON t.tutor_id = v.TutorId AND t.location = v.Area
+WHERE ABS(t.Latitude - 33.5973) < 0.00001
+  AND ABS(t.Longitude - 73.0479) < 0.00001;
+
+SELECT tutor_id, location, Latitude, Longitude, radius
+FROM Tutor WHERE tutor_id IN (1, 4, 14);
+GO
+
+
+
+
+
+
 
 select * from Users
 select * from Student
@@ -1558,7 +1718,163 @@ select * from Course
 select * from Student_Favourite_tutor
 SELECT * FROM rEQUEST WHERE CLASS_DATE ='2027-1-4';
 
+-- Restricting one course of a tutor. Safe to run more than once. No existing row is changed.
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+IF OBJECT_ID('dbo.Course_Restriction') IS NULL
+CREATE TABLE dbo.Course_Restriction (
+    restriction_id     int IDENTITY(1,1) PRIMARY KEY,
+    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
+    source             varchar(10) NOT NULL CHECK (source IN ('Automatic','Manual')),
+    reason             nvarchar(1000) NOT NULL,
+    start_at           datetime2(0) NOT NULL,      -- all times here are UTC
+    end_at             datetime2(0) NULL,          -- NULL: until the Admin restores it
+    ended_at           datetime2(0) NULL,          -- NULL: still in force
+    end_type           varchar(10) NULL CHECK (end_type IN ('Restored','Expired')),
+    ended_by_user_id   int NULL,
+    end_note           nvarchar(1000) NULL,
+    created_by_user_id int NULL,                   -- NULL: the system
+    average_rating     decimal(3,2) NULL,          -- figures when it was applied
+    rating_count       int NOT NULL DEFAULT 0,
+    complaint_count    int NOT NULL DEFAULT 0,
+    request_status     varchar(10) NULL CHECK (request_status IN ('Pending','MoreInfo','Rejected','Approved')),
+    request_message    nvarchar(1000) NULL,        -- the tutor's restoration request
+    request_reply      nvarchar(1000) NULL,        -- the Admin's answer
+    requested_at       datetime2(0) NULL
+);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Course_Restriction_Open')
+CREATE UNIQUE INDEX UX_Course_Restriction_Open ON dbo.Course_Restriction(tutor_id, course_id) WHERE ended_at IS NULL;
+
+IF OBJECT_ID('dbo.Course_Restriction_History') IS NULL
+CREATE TABLE dbo.Course_Restriction_History (
+    history_id         int IDENTITY(1,1) PRIMARY KEY,
+    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
+    action             varchar(30) NOT NULL,
+    details            nvarchar(2000) NOT NULL,
+    changed_by_user_id int NULL,
+    created_at         datetime2(0) NOT NULL
+);
+
+IF OBJECT_ID('dbo.Course_Restriction_Setting') IS NULL
+CREATE TABLE dbo.Course_Restriction_Setting (
+    setting_id         tinyint NOT NULL PRIMARY KEY CHECK (setting_id = 1),
+    auto_enabled       bit NOT NULL,
+    min_feedback       int NOT NULL,
+    min_rating         decimal(3,2) NOT NULL,
+    feedback_days      int NOT NULL,
+    failures_needed    int NOT NULL,
+    days_between       int NOT NULL,
+    min_complaints     int NOT NULL,
+    complaint_days     int NOT NULL,
+    restriction_days   int NULL,                   -- NULL: until the Admin restores it
+    updated_by_user_id int NULL,
+    updated_at         datetime2(0) NULL
+);
+IF NOT EXISTS (SELECT 1 FROM dbo.Course_Restriction_Setting)
+INSERT dbo.Course_Restriction_Setting (setting_id, auto_enabled, min_feedback, min_rating, feedback_days,
+    failures_needed, days_between, min_complaints, complaint_days, restriction_days)
+VALUES (1, 0, 5, 2.5, 90, 2, 7, 2, 90, 30);
+
+IF OBJECT_ID('dbo.Course_Performance_Check') IS NULL
+CREATE TABLE dbo.Course_Performance_Check (
+    tutor_id           int NOT NULL REFERENCES dbo.Tutor(tutor_id),
+    course_id          int NOT NULL REFERENCES dbo.Course(course_id),
+    fail_count         int NOT NULL,
+    last_failed_at     datetime2(0) NULL,
+    evidence_since     datetime2(0) NULL,          -- older evidence is not counted again
+    PRIMARY KEY (tutor_id, course_id)
+);
+
+IF OBJECT_ID('dbo.Course_Restriction_Stay') IS NULL
+CREATE TABLE dbo.Course_Restriction_Stay (
+    restriction_id     int NOT NULL REFERENCES dbo.Course_Restriction(restriction_id),
+    student_id         int NOT NULL REFERENCES dbo.Student(student_id),
+    created_at         datetime2(0) NOT NULL,
+    PRIMARY KEY (restriction_id, student_id)
+);
+
+IF COL_LENGTH('dbo.Complaint', 'is_upheld') IS NULL
+    ALTER TABLE dbo.Complaint ADD is_upheld bit NOT NULL CONSTRAINT DF_Complaint_is_upheld DEFAULT 0;
+IF COL_LENGTH('dbo.Complaint', 'is_serious') IS NULL
+    ALTER TABLE dbo.Complaint ADD is_serious bit NOT NULL CONSTRAINT DF_Complaint_is_serious DEFAULT 0;
+
+-- The Notification table only accepts listed types: add the one for course restrictions.
+DECLARE @name sysname, @definition nvarchar(max);
+SELECT @name = name, @definition = definition FROM sys.check_constraints
+WHERE parent_object_id = OBJECT_ID('dbo.Notification') AND definition LIKE '%notification_type%';
+IF @name IS NOT NULL AND @definition NOT LIKE '%''CourseRestriction''%'
+BEGIN
+    DECLARE @sql nvarchar(max) =
+        N'ALTER TABLE dbo.Notification DROP CONSTRAINT ' + QUOTENAME(@name) + N';' +
+        N'ALTER TABLE dbo.Notification WITH CHECK ADD CONSTRAINT ' + QUOTENAME(@name) +
+        N' CHECK (' + @definition + N' OR [notification_type]=''CourseRestriction'');';
+    EXEC sys.sp_executesql @sql;
+END;
+
+COMMIT TRANSACTION;
+PRINT N'Course restrictions are ready.';
+GO
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 UPDATE REQUEST SET CLASS_DATE='2026-12-30' WHERE REQUEST_ID =19;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 --Admin
 Insert into Users Values ('Admin', 'admin@gmail.com', 'Admin' ,'Admin','Admin@123','Admin','Active', GETDATE());

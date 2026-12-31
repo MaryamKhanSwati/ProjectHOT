@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/SlotClock.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 
@@ -221,13 +222,12 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
     _loadRooms();
   }
 
-  Future<void> _pickTime({required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: (start ? _start : _end ?? _start) ?? TimeOfDay.now(),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => start ? _start = picked : _end = picked);
+  void _chooseSlot(String value) {
+    final slot = slotOf(value)!;
+    setState(() {
+      _start = TimeOfDay(hour: slot.hour, minute: 0);
+      _end = TimeOfDay(hour: slot.hour + 1, minute: 0);
+    });
     _loadRooms();
   }
 
@@ -242,7 +242,7 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
 
     String? problem;
     if (date == null || start == null || end == null) {
-      problem = 'Select the date and time.';
+      problem = 'Select the date and time slot.';
     } else if (!start.isBefore(end)) {
       problem = 'End time must be after start time.';
     }
@@ -416,12 +416,11 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
           icon: Icons.calendar_today_outlined,
           onTap: _pickDate,
         ),
-        Row(
-          children: [
-            Expanded(child: _timeField('Start time', _start, start: true)),
-            const SizedBox(width: 10),
-            Expanded(child: _timeField('End time', _end, start: false)),
-          ],
+        SlotClock(
+          value: _start == null
+              ? ''
+              : toApiTime(_start!.hour, _start!.minute),
+          onChanged: _chooseSlot,
         ),
         if (rooms.isNotEmpty && _freeRooms != null && _freeRooms!.isEmpty)
           const AttendanceNote('No LT room is free at this time.')
@@ -478,14 +477,4 @@ class _MakeupClassCreateState extends State<MakeupClassCreate> {
     ];
   }
 
-  Widget _timeField(String label, TimeOfDay? value, {required bool start}) =>
-      AttendanceField(
-        label: label,
-        value: value == null
-            ? null
-            : niceTime(toApiTime(value.hour, value.minute)),
-        placeholder: 'Select',
-        icon: Icons.access_time,
-        onTap: () => _pickTime(start: start),
-      );
 }

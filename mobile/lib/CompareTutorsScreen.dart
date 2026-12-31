@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/FeedbackReplies.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -638,7 +639,7 @@ class _CompareTutorsScreenState extends State<CompareTutorsScreen> {
 
   static const double _labelWidth = 118;
   static const double _headerHeight = 216;
-  static const double _actionsHeight = 104;
+  static const double _actionsHeight = 134;
 
   Widget _buildComparisonTable() {
     final CompareHighlights highlights = CompareHighlights.from(_tutors);
@@ -1277,7 +1278,22 @@ class _CompareTutorsScreenState extends State<CompareTutorsScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 30,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TutorReviews(tutorId: tutor.tutorId),
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: primaryColor,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Read reviews',
+                          style: TextStyle(fontSize: 11)),
+                    ),
+                  ),
                   SizedBox(
                     width: double.infinity,
                     height: 34,

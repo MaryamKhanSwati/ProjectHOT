@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/ParentChatScreens.dart';
+import 'package:house_of_tutor/FeedbackReplies.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -653,6 +655,34 @@ class _ParentChildTutorState extends State<ParentChildTutor> {
             icon: Icons.phone_outlined,
             title: 'Phone',
             value: phone,
+          ),
+
+          Wrap(
+            spacing: 8,
+            children: [
+              if (int.tryParse(_getValue(tutor, 'tutorId'))
+                  case final int tutorId)
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TutorReviews(tutorId: tutorId),
+                    ),
+                  ),
+                  icon: const Icon(Icons.star_outline, size: 16),
+                  label: const Text('Reviews'),
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: primaryColor),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ParentChatList()),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                label: const Text('Message'),
+                style:
+                    OutlinedButton.styleFrom(foregroundColor: primaryColor),
+              ),
+            ],
           ),
 
           const Divider(

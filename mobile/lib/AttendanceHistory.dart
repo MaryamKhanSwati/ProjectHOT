@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
+import 'package:house_of_tutor/MyFeedbackScreen.dart';
 import 'package:house_of_tutor/StudentAttendanceVerify.dart';
 import 'package:house_of_tutor/TutorIndividualAttendance.dart'
     show attendanceTopics;
@@ -214,6 +215,13 @@ class _AttendanceRecordDetailState extends State<AttendanceRecordDetail> {
             for (final topic in topics)
               AttendanceCard(
                   children: [AttendanceTitle('${topic['topicName']}')]),
+            if (widget.role != AttendanceRole.parent && topics.isNotEmpty)
+              AttendanceButton(
+                title: 'Topic feedback',
+                outlined: true,
+                onPressed: () => openAttendancePage(context,
+                    const MyFeedbackScreen(initialTab: 'Topics')),
+              ),
             const AttendanceSection('Details'),
             AttendanceCard(children: [
               AttendanceNote(

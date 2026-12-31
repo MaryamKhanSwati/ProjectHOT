@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/TopicStudyBooking.dart';
 import 'package:house_of_tutor/Recommendations.dart';
 import 'package:house_of_tutor/PreviousTutors.dart';
 import 'package:house_of_tutor/TeachingLevels.dart';
 import 'package:house_of_tutor/CompareTutorsScreen.dart';
 import 'package:house_of_tutor/CompareWidgets.dart';
+import 'package:house_of_tutor/ExtraSkills.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
 import 'package:house_of_tutor/MapLocationScreen.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -22,8 +24,12 @@ class StudentFindTutor extends StatefulWidget {
   final double? userLng;
   final int? recommendedTutorId;
 
+  /// Set when the student is asking for one topic of the course.
+  final TopicRequestInfo? topic;
+
   const StudentFindTutor({
     super.key,
+    this.topic,
     required this.courseId,
     required this.courseName,
     this.userLat,
@@ -54,7 +60,7 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
 
   List<dynamic> tutorsList = [];
   List<dynamic> filteredTutors = [];
-  String selectedLevel = 'Beginner';
+  late String selectedLevel = widget.topic?.level ?? 'Beginner';
 
   String errorMessage = '';
   String sortBy = 'feedback';
@@ -117,7 +123,7 @@ class _StudentFindTutorState extends State<StudentFindTutor> {
   @override
   void initState() {
     super.initState();
-    CompareSelectionStore.instance.setLevel('Beginner');
+    CompareSelectionStore.instance.setLevel(selectedLevel);
     activeUserLat = widget.userLat;
     activeUserLng = widget.userLng;
     searchController.addListener(_filterTutors);
@@ -2136,6 +2142,15 @@ void _showBookingDialog() {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    // A topic request already chose the level.
+                    if (widget.topic != null)
+                      Flexible(
+                        child: Text(
+                          'Topic: ${widget.topic!.topicName} · ${widget.topic!.level} level',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      )
+                    else
                     DropdownButton<String>(
                       value: selectedLevel,
                       underline: const SizedBox.shrink(),
@@ -2789,6 +2804,15 @@ void _showBookingDialog() {
             ],
           ),
 
+          // EXTRA SKILLS: shows only when the tutor added some.
+          Align(
+            alignment: Alignment.centerRight,
+            child: ExtraSkillsLink(
+              skills: tutor['extra_skills'],
+              tutorName: tutorName,
+            ),
+          ),
+
           if (isUrgentMatch) ...[
             const SizedBox(height: 9),
             _statusLabel(
@@ -3105,6 +3129,14 @@ void _showBookingDialog() {
           const SizedBox(height: 17),
 
           // AVAILABLE SLOTS
+          // AVAILABLE SLOTS. For a topic, sessions are picked by date instead.
+          if (widget.topic != null && tutorId != null)
+            TopicBookingButton(
+              tutorId: tutorId,
+              tutorName: tutorName,
+              topic: widget.topic!,
+            )
+          else ...[
           _buildSectionHeading(
             Icons.schedule,
             'Available Time Slots',
@@ -3122,6 +3154,7 @@ void _showBookingDialog() {
                 time: slot['time'].toString(),
               );
             }),
+          ],
         ],
       ),
     );

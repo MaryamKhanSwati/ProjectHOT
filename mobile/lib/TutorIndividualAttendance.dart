@@ -140,7 +140,13 @@ class _TutorMarkIndividualAttendanceState extends State<TutorMarkIndividualAtten
     final existing = data['existing'] as Map?;
     _status = (existing?['attendanceStatus'] ?? data['suggestedStatus']) as String?;
     _tutorStatus = '${existing?['tutorStatus'] ?? 'Present'}';
-    _topicIds = [...(existing?['topicIds'] as List? ?? []).cast<int>()];
+    // A make-up starts with the topics it was offered for.
+    _topicIds = [
+      ...(existing?['topicIds'] as List? ??
+              data['makeupTopicIds'] as List? ??
+              [])
+          .cast<int>()
+    ];
     _remarks.text = '${existing?['remarks'] ?? ''}';
     return data;
   }

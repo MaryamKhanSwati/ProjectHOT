@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/LessonPlanForm.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/reminder_service.dart';
 
@@ -21,9 +22,11 @@ class _ReminderWatcherState extends State<ReminderWatcher>
   static const Duration _pollInterval = Duration(seconds: 30);
 
   Timer? _pollTimer;
-  final Map<int, int> _lastShownSentCount = {};
+  // Class reminders and lesson plan reminders of one class are counted apart.
+  final Map<String, int> _lastShownSentCount = {};
   bool _checking = false;
-  bool _popupShowing = false;
+  Route<void>? _openRoute;
+  ClassReminderItem? _openItem;
   String? _sessionKey;
 
   @override
@@ -53,7 +56,10 @@ class _ReminderWatcherState extends State<ReminderWatcher>
   }
 
   Future<void> _checkReminders() async {
-    if (!mounted || _checking || _popupShowing) return;
+    if (!mounted || _checking) return;
+    // A class reminder may replace an open lesson plan reminder, never the
+    // other way round.
+    if (_openItem != null && !_openItem!.lesson) return;
     if (!_inFront) return;
 
     // Acquire the lock before awaiting storage to prevent overlapping timer,
@@ -90,30 +96,19 @@ class _ReminderWatcherState extends State<ReminderWatcher>
         return;
       }
 
-      for (final item in reminders) {
-        if (item.requestId <= 0) continue;
-        final previousCount = _lastShownSentCount[item.requestId];
-        if (previousCount != null && item.sentCount <= previousCount) continue;
-
-        // Record before opening the modal: the dialog itself may trigger app
-        // lifecycle events, and we must not display the same reminder twice.
-        _lastShownSentCount[item.requestId] = item.sentCount;
-        _popupShowing = true;
-        try {
-          await showDialog<void>(
-            context: navigator.context,
-            useRootNavigator: true,
-            barrierDismissible: true,
-            builder: (_) => ReminderPopup(item: item),
-          );
-        } catch (error) {
-          _lastShownSentCount.remove(item.requestId);
-          debugPrint('Could not show class reminder: $error');
-        } finally {
-          _popupShowing = false;
-        }
-        break; // Show only one reminder at a time.
+      bool isNew(ClassReminderItem item) {
+        if (item.requestId <= 0) return false;
+        final previous = _lastShownSentCount[_shownKey(item)];
+        return previous == null || item.sentCount > previous;
       }
+
+      var next = reminders.where(isNew).firstOrNull;
+      if (next == null && _openItem == null && role == 'tutor') {
+        final lessons = await ReminderService.fetchLessonPending();
+        if (!mounted || !_inFront) return;
+        next = lessons.where(isNew).firstOrNull;
+      }
+      if (next != null) _show(next);
     } catch (error) {
       // This runs in the background: preserve the app experience and retry on
       // the next poll/resume instead of interrupting the user with an alert.
@@ -121,6 +116,34 @@ class _ReminderWatcherState extends State<ReminderWatcher>
     } finally {
       _checking = false;
     }
+  }
+
+  static String _shownKey(ClassReminderItem item) =>
+      '${item.lesson ? 'lesson' : 'class'}:${item.requestId}';
+
+  void _show(ClassReminderItem item) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null || !navigator.mounted) return;
+
+    final previous = _openRoute;
+    if (previous != null && previous.isActive) navigator.removeRoute(previous);
+
+    // Record before opening the modal: the dialog itself may trigger app
+    // lifecycle events, and we must not display the same reminder twice.
+    _lastShownSentCount[_shownKey(item)] = item.sentCount;
+    final route = DialogRoute<void>(
+      context: navigator.context,
+      barrierDismissible: true,
+      builder: (_) => ReminderPopup(item: item),
+    );
+    _openRoute = route;
+    _openItem = item;
+    navigator.push(route).whenComplete(() {
+      if (identical(_openRoute, route)) {
+        _openRoute = null;
+        _openItem = null;
+      }
+    });
   }
 
   @override
@@ -173,6 +196,7 @@ class _ReminderPopupState extends State<ReminderPopup> {
             _now = DateTime.now();
           });
         }
+        _closeIfClassStarted();
       },
     );
   }
@@ -181,6 +205,17 @@ class _ReminderPopupState extends State<ReminderPopup> {
   void dispose() {
     _ticker?.cancel();
     super.dispose();
+  }
+
+  // A lesson plan reminder ends when the class starts.
+  void _closeIfClassStarted() {
+    final start = widget.item.classStart;
+    if (!mounted || !widget.item.lesson || _submitting) return;
+    if (start == null || start.isAfter(_now)) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      _ticker?.cancel();
+      Navigator.of(context).pop();
+    }
   }
 
   // =====================================================
@@ -262,8 +297,9 @@ class _ReminderPopupState extends State<ReminderPopup> {
       _error = null;
     });
 
-    final AcceptReminderResult result =
-        await ReminderService.accept(widget.item.requestId);
+    final AcceptReminderResult result = widget.item.lesson
+        ? await ReminderService.acceptLesson(widget.item.requestId)
+        : await ReminderService.accept(widget.item.requestId);
 
     if (!mounted) return;
 
@@ -279,7 +315,10 @@ class _ReminderPopupState extends State<ReminderPopup> {
     // SUCCESS: backend will never send it again
     // --------------------------------------------
 
-    final String snack = result.alreadyAccepted
+    final String snack = widget.item.lesson
+        ? 'Reminder accepted. You will not be reminded again about the '
+            'plan of this class.'
+        : result.alreadyAccepted
         ? 'Reminder already acknowledged'
         : result.bothAccepted
             ? 'Acknowledged — both tutor and student '
@@ -296,6 +335,17 @@ class _ReminderPopupState extends State<ReminderPopup> {
     );
 
     Navigator.of(context).pop(); // close the popup after acknowledgement
+  }
+
+  void _createPlan() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(
+      builder: (_) => LessonPlanForm(
+        requestId: widget.item.requestId,
+        studyGroupId: widget.item.studyGroupId,
+      ),
+    ));
   }
 
   // =====================================================
@@ -342,10 +392,10 @@ class _ReminderPopupState extends State<ReminderPopup> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'CLASS REMINDER',
+              Text(
+                item.lesson ? 'LESSON PLAN REMINDER' : 'CLASS REMINDER',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: primaryColor,
                   letterSpacing: 1.4,
                   fontSize: 10,
@@ -353,10 +403,12 @@ class _ReminderPopupState extends State<ReminderPopup> {
                 ),
               ),
               const SizedBox(height: 5),
-              const Text(
-                'Your class is starting soon',
+              Text(
+                item.lesson
+                    ? 'This class has no lesson plan'
+                    : 'Your class is starting soon',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF0F172A),
                   fontSize: 20,
                   height: 1.3,
@@ -397,10 +449,12 @@ class _ReminderPopupState extends State<ReminderPopup> {
                 ),
               ),
               const SizedBox(height: 13),
-              const Text(
-                'This reminder may repeat every 2 minutes until you acknowledge it.',
+              Text(
+                item.lesson
+                    ? 'This reminder repeats until you accept it, make the plan, or the class starts.'
+                    : 'This reminder may repeat every 2 minutes until you acknowledge it.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF64748B),
                   fontSize: 11,
                   height: 1.45,
@@ -443,6 +497,17 @@ class _ReminderPopupState extends State<ReminderPopup> {
                   ),
                 ),
               ),
+              if (item.lesson)
+                TextButton(
+                  onPressed: _submitting ? null : _createPlan,
+                  child: const Text(
+                    'Create lesson plan',
+                    style: TextStyle(
+                        color: primaryColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800),
+                  ),
+                ),
               SizedBox(
                 height: 44,
                 child: TextButton(

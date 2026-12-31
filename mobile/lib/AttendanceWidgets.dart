@@ -16,6 +16,49 @@ const Color _success = Color(0xff15803d);
 const Color _warning = Color(0xffb7791f);
 const Color _info = Color(0xff475a7a);
 
+// ====================================================================
+// REFERENCE STYLE
+// Screens wrapped in [ReferenceStyle] use the colours and shapes of the
+// group's React Native app. All other screens look as before.
+// ====================================================================
+
+const Color refPrimary = Color(0xff1e8e7e);
+const Color refBackground = Color(0xfff4f4f4);
+const Color refText = Color(0xff333333);
+const Color refSecondary = Color(0xff6a1b9a);
+const Color refBorder = Color(0xffe0e0e0);
+const Color refMuted = Color(0xff777777);
+const Color refSuccess = Color(0xff218838);
+const Color refDanger = Color(0xffd93025);
+const Color refWarning = Color(0xffb7791f);
+const Color refLightGreen = Color(0xffe6f4f1);
+const Color refLightGray = Color(0xfff0f0f0);
+const Color refPlaceholder = Color(0xff999999);
+const Color refCardBorder = Color(0xffe9efed);
+
+class ReferenceStyle extends InheritedWidget {
+  const ReferenceStyle({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ReferenceStyle>() != null;
+
+  @override
+  bool updateShouldNotify(ReferenceStyle oldWidget) => false;
+}
+
+Color refStatusColor(String status) => switch (status) {
+      'Present' ||
+      'Completed' ||
+      'CompletedInMakeup' ||
+      'AttendedLater' =>
+        refSuccess,
+      'Late' || 'MakeupScheduled' => refWarning,
+      'Absent' || 'Cancelled' || 'Pending' => refDanger,
+      'Scheduled' => refPrimary,
+      'Excused' => refSecondary,
+      _ => refMuted,
+    };
+
 /// Colour of an attendance, make-up class or missed topic status.
 Color attendanceStatusColor(String status) => switch (status) {
       'Present' ||
@@ -164,10 +207,13 @@ class AttendanceLoader extends StatelessWidget {
   const AttendanceLoader({super.key});
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.all(12),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(12),
         child: Center(
-          child: CircularProgressIndicator(color: attendancePrimary),
+          child: CircularProgressIndicator(
+              color: ReferenceStyle.of(context)
+                  ? refPrimary
+                  : attendancePrimary),
         ),
       );
 }
@@ -182,22 +228,28 @@ class AttendanceCard extends StatelessWidget {
     required this.children,
     this.onTap,
     this.borderColor = attendanceBorder,
+    this.color = Colors.white,
   });
 
   final List<Widget> children;
   final VoidCallback? onTap;
   final Color borderColor;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
+    final ref = ReferenceStyle.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: color,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(ref ? 12 : 14),
+          side: BorderSide(
+              color: ref && borderColor == attendanceBorder
+                  ? refCardBorder
+                  : borderColor),
         ),
         child: InkWell(
           onTap: onTap,
@@ -230,10 +282,10 @@ class AttendanceTitle extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: attendanceText,
+              color: ReferenceStyle.of(context) ? refText : attendanceText,
             ),
           ),
         ),
@@ -253,10 +305,12 @@ class AttendanceNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 4),
+        padding: EdgeInsets.only(top: ReferenceStyle.of(context) ? 2 : 4),
         child: Text(
           text,
-          style: const TextStyle(fontSize: 13, color: attendanceMuted),
+          style: TextStyle(
+              fontSize: 13,
+              color: ReferenceStyle.of(context) ? refMuted : attendanceMuted),
         ),
       );
 }
@@ -271,10 +325,10 @@ class AttendanceSection extends StatelessWidget {
         padding: const EdgeInsets.only(top: 10, bottom: 8),
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: attendanceText,
+            color: ReferenceStyle.of(context) ? refText : attendanceText,
           ),
         ),
       );
@@ -291,7 +345,8 @@ class AttendanceEmpty extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: attendanceMuted),
+          style: TextStyle(
+              color: ReferenceStyle.of(context) ? refMuted : attendanceMuted),
         ),
       );
 }
@@ -304,6 +359,21 @@ class AttendanceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ReferenceStyle.of(context)) {
+      final tint = refStatusColor(status);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: BoxDecoration(
+          border: Border.all(color: tint),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label ?? status,
+          style: TextStyle(
+              color: tint, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      );
+    }
     final color = attendanceStatusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -388,10 +458,13 @@ class AttendanceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? attendanceDanger : attendancePrimary;
+    final ref = ReferenceStyle.of(context);
+    final color = danger
+        ? (ref ? refDanger : attendanceDanger)
+        : (ref ? refPrimary : attendancePrimary);
     final action = busy ? null : onPressed;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(ref ? 10 : 12),
     );
     const padding = EdgeInsets.symmetric(vertical: 13, horizontal: 14);
 
@@ -409,14 +482,18 @@ class AttendanceButton extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
+      margin: EdgeInsets.only(top: ref ? 8 : 10),
       child: outlined
           ? OutlinedButton(
               onPressed: action,
               style: OutlinedButton.styleFrom(
                 foregroundColor: color,
                 side: BorderSide(
-                  color: action == null ? attendanceBorder : color,
+                  color: action == null
+                      ? (ref
+                          ? color.withValues(alpha: 0.5)
+                          : attendanceBorder)
+                      : color,
                 ),
                 padding: padding,
                 shape: shape,
@@ -428,6 +505,9 @@ class AttendanceButton extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: color,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor:
+                    ref ? color.withValues(alpha: 0.5) : null,
+                disabledForegroundColor: ref ? Colors.white : null,
                 elevation: 0,
                 padding: padding,
                 shape: shape,
@@ -452,12 +532,13 @@ class AttendanceTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ref = ReferenceStyle.of(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(4),
+      margin: EdgeInsets.only(bottom: ref ? 10 : 12),
+      padding: EdgeInsets.all(ref ? 3 : 4),
       decoration: BoxDecoration(
-        color: const Color(0xffe6ebee),
-        borderRadius: BorderRadius.circular(12),
+        color: ref ? refLightGray : const Color(0xffe6ebee),
+        borderRadius: BorderRadius.circular(ref ? 10 : 12),
       ),
       child: Row(
         children: [
@@ -471,11 +552,11 @@ class AttendanceTabs extends StatelessWidget {
                   onTap: () => onChanged(option),
                   child: Container(
                     alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: EdgeInsets.symmetric(vertical: ref ? 8 : 10),
                     decoration: BoxDecoration(
                       color:
                           option == value ? Colors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(ref ? 8 : 9),
                     ),
                     child: Text(
                       option,
@@ -483,8 +564,8 @@ class AttendanceTabs extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: option == value
-                            ? attendancePrimary
-                            : attendanceMuted,
+                            ? (ref ? refPrimary : attendancePrimary)
+                            : (ref ? refMuted : attendanceMuted),
                       ),
                     ),
                   ),
@@ -570,6 +651,16 @@ class AttendanceField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ReferenceStyle.of(context)) {
+      return ReferenceField(
+        label: label,
+        value: value,
+        placeholder: placeholder,
+        // The date field of the reference has no icon.
+        icon: icon == Icons.calendar_today_outlined ? null : icon,
+        onTap: onTap,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -591,6 +682,84 @@ class AttendanceField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A labelled box of the reference style: the label sits above the box.
+class ReferenceField extends StatelessWidget {
+  const ReferenceField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.placeholder,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final String? value;
+  final String placeholder;
+  final IconData? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ReferenceLabel(label),
+            Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: const BorderSide(color: refBorder),
+              ),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          value ?? placeholder,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: value == null ? refPlaceholder : refText,
+                          ),
+                        ),
+                      ),
+                      if (icon != null)
+                        Icon(icon, size: 22, color: refMuted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class ReferenceLabel extends StatelessWidget {
+  const ReferenceLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => text.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            text,
+            style: const TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w600, color: refText),
+          ),
+        );
 }
 
 InputDecoration attendanceInput(String label) => InputDecoration(
@@ -632,11 +801,36 @@ class AttendanceDropdown<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.multiple = false,
+    this.searchable = false,
   });
 
+  /// Adds a box that narrows the options by their label.
+  final bool searchable;
   final String label;
   final String placeholder;
   final List<AttendanceOption<T>> options;
+
+  List<AttendanceOption<T>> matching(String search) {
+    final text = search.trim().toLowerCase();
+    return !searchable || text.isEmpty
+        ? options
+        : options
+            .where((o) => o.label.toLowerCase().contains(text))
+            .toList();
+  }
+
+  Widget searchBox(ValueChanged<String> onChanged) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextField(
+          onChanged: onChanged,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Type to search',
+            labelText: 'Search $label',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
   final List<T> selected;
   final ValueChanged<List<T>> onChanged;
   final bool multiple;
@@ -654,6 +848,7 @@ class AttendanceDropdown<T> extends StatelessWidget {
         options: options,
         selected: selected,
         multiple: multiple,
+        search: searchable ? this : null,
       ),
     );
     if (result != null) onChanged(result);
@@ -666,6 +861,10 @@ class AttendanceDropdown<T> extends StatelessWidget {
         .map((option) => option.label)
         .join(', ');
 
+    if (ReferenceStyle.of(context)) {
+      return _InlineDropdown<T>(this, chosen.isEmpty ? null : chosen);
+    }
+
     return AttendanceField(
       label: label,
       value: chosen.isEmpty ? null : chosen,
@@ -676,14 +875,98 @@ class AttendanceDropdown<T> extends StatelessWidget {
   }
 }
 
+/// The reference dropdown opens its list under the box.
+class _InlineDropdown<T> extends StatefulWidget {
+  const _InlineDropdown(this.dropdown, this.chosen);
+
+  final AttendanceDropdown<T> dropdown;
+  final String? chosen;
+
+  @override
+  State<_InlineDropdown<T>> createState() => _InlineDropdownState<T>();
+}
+
+class _InlineDropdownState<T> extends State<_InlineDropdown<T>> {
+  bool _open = false;
+  String _search = '';
+
+  void _tap(T value) {
+    final dropdown = widget.dropdown;
+    if (!dropdown.multiple) {
+      _search = '';
+      setState(() => _open = false);
+      dropdown.onChanged(<T>[value]);
+      return;
+    }
+    final next = List<T>.of(dropdown.selected);
+    if (!next.remove(value)) next.add(value);
+    dropdown.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dropdown = widget.dropdown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReferenceField(
+          label: dropdown.label,
+          value: widget.chosen,
+          placeholder: dropdown.placeholder,
+          icon: _open ? Icons.expand_less : Icons.expand_more,
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            setState(() => _open = !_open);
+          },
+        ),
+        if (_open)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: refBorder),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (dropdown.searchable)
+                  dropdown.searchBox((v) => setState(() => _search = v)),
+                if (dropdown.matching(_search).isEmpty)
+                  const AttendanceEmpty('Nothing to select.'),
+                for (final option in dropdown.matching(_search))
+                  AttendanceCheckRow(
+                    label: option.label,
+                    note: option.note,
+                    checked: dropdown.selected.contains(option.value),
+                    multiple: dropdown.multiple,
+                    onTap: () => _tap(option.value),
+                  ),
+                if (dropdown.multiple)
+                  AttendanceButton(
+                    title: 'Done',
+                    outlined: true,
+                    onPressed: () => setState(() => _open = false),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _OptionSheet<T> extends StatefulWidget {
   const _OptionSheet({
     required this.title,
     required this.options,
     required this.selected,
     required this.multiple,
+    this.search,
   });
 
+  final AttendanceDropdown<T>? search;
   final String title;
   final List<AttendanceOption<T>> options;
   final List<T> selected;
@@ -695,6 +978,7 @@ class _OptionSheet<T> extends StatefulWidget {
 
 class _OptionSheetState<T> extends State<_OptionSheet<T>> {
   late final List<T> _selected = List<T>.of(widget.selected);
+  String _search = '';
 
   void _tap(T value) {
     if (!widget.multiple) {
@@ -708,22 +992,26 @@ class _OptionSheetState<T> extends State<_OptionSheet<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final options = widget.search?.matching(_search) ?? widget.options;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AttendanceTitle(widget.title),
             const SizedBox(height: 8),
+            if (widget.search != null)
+              widget.search!.searchBox((v) => setState(() => _search = v)),
             Flexible(
-              child: widget.options.isEmpty
+              child: options.isEmpty
                   ? const AttendanceEmpty('Nothing to select.')
                   : ListView(
                       shrinkWrap: true,
                       children: [
-                        for (final option in widget.options)
+                        for (final option in options)
                           AttendanceCheckRow(
                             label: option.label,
                             note: option.note,
@@ -768,29 +1056,32 @@ class AttendanceCheckRow extends StatelessWidget {
         ? (checked ? Icons.check_box : Icons.check_box_outline_blank)
         : (checked ? Icons.radio_button_checked : Icons.radio_button_off);
 
+    final ref = ReferenceStyle.of(context);
     return Semantics(
       checked: checked,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.symmetric(vertical: ref ? 8 : 10),
           child: Row(
             children: [
               Icon(
                 icon,
                 size: 22,
-                color: checked ? attendancePrimary : attendanceMuted,
+                color: checked
+                    ? (ref ? refPrimary : attendancePrimary)
+                    : (ref ? refMuted : attendanceMuted),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: ref ? 10 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: attendanceText,
+                        color: ref ? refText : attendanceText,
                       ),
                     ),
                     if (note != null) AttendanceNote(note!),

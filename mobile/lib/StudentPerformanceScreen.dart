@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ClassFeedbackScreens.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicDashboard.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
@@ -346,6 +347,12 @@ class _StudentPerformanceScreenState extends State<StudentPerformanceScreen> {
                 : null,
           ),
         _metrics(report),
+        if (!widget.tutorMode || _selectedId != null)
+          ClassFeedbackCard(
+            viewer: widget.tutorMode ? 'tutor' : 'student',
+            studentId: widget.tutorMode ? _selectedId : null,
+            refreshKey: _refreshCount,
+          ),
         ..._section(
           'Course Performance',
           Icons.menu_book,

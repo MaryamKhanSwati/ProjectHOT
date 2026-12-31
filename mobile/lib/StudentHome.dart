@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/CourseRestrictionCards.dart';
+import 'package:house_of_tutor/TopicStudyBooking.dart';
 import 'package:house_of_tutor/Announcements.dart';
 import 'package:house_of_tutor/StudentAddCourses.dart';
 import 'package:house_of_tutor/StudentAddFriend.dart';
@@ -11,6 +13,7 @@ import 'package:house_of_tutor/NotificationBell.dart';
 import 'package:house_of_tutor/ChatBadgeButton.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/StudyPlan.dart';
+import 'package:house_of_tutor/LessonWidgets.dart';
 
 class StudentHome extends StatefulWidget {
   const StudentHome({super.key});
@@ -1714,7 +1717,10 @@ class _StudentHomeState extends State<StudentHome> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const AnnouncementStrip(),
+                            const StudentRestrictionCards(),
                             const StudyPlanCard(),
+                            const StudentLessonCard(),
+                            const TopicHelpCard(),
                             buildSummaryCard(),
 
                             const SizedBox(height: 22),

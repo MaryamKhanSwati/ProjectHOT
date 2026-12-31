@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/CourseRestrictions.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AdminMonitoringDetail.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
@@ -93,18 +94,24 @@ class NotifySwitch extends StatelessWidget {
 }
 
 class AdminTutorMonitoring extends StatefulWidget {
-  const AdminTutorMonitoring({super.key});
+  const AdminTutorMonitoring({super.key, this.initialView});
+
+  /// "Restrictions" opens that tab, as a notification does.
+  final String? initialView;
 
   @override
   State<AdminTutorMonitoring> createState() => _AdminTutorMonitoringState();
 }
 
 class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
-  static const _views = ['Monitored', 'All tutors'];
+  static const _views = ['Monitored', 'All tutors', 'Restrictions', 'Rules'];
 
   final _text = TextEditingController();
   Timer? _timer;
-  String _view = 'Monitored';
+  late String _view = widget.initialView ?? 'Monitored';
+
+  /// The first two tabs share the search box and one list.
+  bool get _showsCases => _view == 'Monitored' || _view == 'All tutors';
   String _status = '';
   String _search = '';
   int? _startFor;
@@ -157,7 +164,11 @@ class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
                   value: _view,
                   onChanged: (value) => setState(() => _view = value),
                 ),
-                Padding(
+                if (_view == 'Restrictions')
+                  RestrictionList(refreshKey: _refresh),
+                if (_view == 'Rules') const RestrictionRules(),
+                if (_showsCases)
+                  Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: TextField(
                     controller: _text,
@@ -177,7 +188,8 @@ class _AdminTutorMonitoringState extends State<AdminTutorMonitoring> {
                     onChanged: (v) => setState(() => _status = v.first),
                     options: _filters,
                   ),
-                LoadSection<(String, dynamic)>(
+                if (_showsCases)
+                  LoadSection<(String, dynamic)>(
                   key: const ValueKey('monitoring-results'),
                   loadKey: '$_view|$_status|$_search|$_refresh',
                   load: _load,

@@ -78,7 +78,7 @@ void main() {
     test('manual date limits', () {
       final now = DateTime(2026, 12, 28, 15);
       expect(manualProblem('Reschedule', '', '10:00:00', now),
-          'Choose both the date and the time.');
+          'Choose both the date and the time slot.');
       expect(manualProblem('Reschedule', '2026-12-28', '10:00:00', now),
           'Choose a date after today.');
       expect(manualProblem('Reschedule', '2026-12-29', '10:00:00', now), isNull);
@@ -178,8 +178,10 @@ void main() {
 
       await tap(tester, 'Select'); // date: the dialog opens on today
       await tap(tester, 'OK');
-      await tap(tester, 'Select'); // time: the dialog opens on now
-      await tap(tester, 'OK');
+      // time: one of the class slots on the clock
+      await tester.ensureVisible(find.byKey(const ValueKey('slot-9')));
+      await tester.tap(find.byKey(const ValueKey('slot-9')));
+      await tester.pumpAndSettle();
 
       final today = DateTime.now();
       expect(find.text('${weekdayName(today)}, ${niceDate(toApiDate(today))}'),
@@ -189,7 +191,7 @@ void main() {
       final body = calls.singleWhere((c) => c.$1.startsWith('POST')).$2!;
       expect(body['parentRequestId'], 7);
       expect(body['newClassDate'], toApiDate(today));
-      expect(body['time'], matches(r'^\d\d:\d\d$'));
+      expect(body['time'], '09:00');
       expect(body['isManual'], true);
       expect(body.containsKey('day'), isFalse);
       expect(find.text('Request sent'), findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/CourseRestrictionCards.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/services/api_client.dart';
@@ -170,9 +171,11 @@ class _MyTutorsScreenState extends State<MyTutorsScreen> {
                   onRefresh: _fetchTutors,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _tutors.length,
+                    itemCount: _tutors.length + 1,
                     itemBuilder: (context, index) {
-                      final t = _tutors[index];
+                      // Restricted tutors and the stay-or-replace choice first.
+                      if (index == 0) return const StudentRestrictionCards();
+                      final t = _tutors[index - 1];
 
                       final tutorId =
                           (t['tutorId'] ?? t['tutor_id'] ?? 0) as int;

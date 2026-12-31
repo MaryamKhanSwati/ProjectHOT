@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/TopicStudyBooking.dart';
 import 'package:house_of_tutor/Recommendations.dart';
 import 'package:house_of_tutor/PreviousTutors.dart';
 import 'package:house_of_tutor/TeachingLevels.dart';
 import 'package:house_of_tutor/CompareTutorsScreen.dart';
 import 'package:house_of_tutor/CompareWidgets.dart';
+import 'package:house_of_tutor/ExtraSkills.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/TutorLeaveInfo.dart';
@@ -28,8 +30,12 @@ class StudentFindTutorNonVisiting extends StatefulWidget {
   final String courseName;
   final int? recommendedTutorId;
 
+  /// Set when the student is asking for one topic of the course.
+  final TopicRequestInfo? topic;
+
   const StudentFindTutorNonVisiting({
     super.key,
+    this.topic,
     required this.courseId,
     required this.courseName,
     this.recommendedTutorId,
@@ -62,7 +68,7 @@ class _StudentFindTutorNonVisitingState
 
   List<dynamic> tutorsList = [];
   List<dynamic> filteredTutors = [];
-  String selectedLevel = 'Beginner';
+  late String selectedLevel = widget.topic?.level ?? 'Beginner';
 
   // LinkedHashSet (default) keeps insertion order.
   // The order = tutor queue order on the backend (first = Pending, rest = Queued).
@@ -104,7 +110,7 @@ class _StudentFindTutorNonVisitingState
   @override
   void initState() {
     super.initState();
-    CompareSelectionStore.instance.setLevel('Beginner');
+    CompareSelectionStore.instance.setLevel(selectedLevel);
 
     searchController.addListener(_filterTutors);
 
@@ -1860,6 +1866,12 @@ class _StudentFindTutorNonVisitingState
                               courseId: widget.courseId,
                               courseName: widget.courseName),
                           const SizedBox(height: 6),
+                          // A topic request already chose the level.
+                          if (widget.topic != null)
+                            Text(
+                              'Topic: ${widget.topic!.topicName} · ${widget.topic!.level} level',
+                            )
+                          else
                           LevelSelector(
                             value: selectedLevel,
                             onChanged: (level) {
@@ -2392,6 +2404,15 @@ class _StudentFindTutorNonVisitingState
             ],
           ),
 
+          // EXTRA SKILLS: shows only when the tutor added some.
+          Align(
+            alignment: Alignment.centerRight,
+            child: ExtraSkillsLink(
+              skills: tutor['extra_skills'],
+              tutorName: name,
+            ),
+          ),
+
           if (selected)
             Container(
               margin: const EdgeInsets.only(top: 8),
@@ -2546,6 +2567,14 @@ class _StudentFindTutorNonVisitingState
           const SizedBox(height: 15),
 
           // AVAILABLE SLOTS
+          // For a topic, sessions are picked by date instead of weekly slots.
+          if (widget.topic != null && tutorId != null)
+            TopicBookingButton(
+              tutorId: tutorId,
+              tutorName: '${tutor['tutor_name'] ?? tutor['tutorName'] ?? 'Tutor'}',
+              topic: widget.topic!,
+            )
+          else ...[
           _buildSectionTitle(
             Icons.schedule,
             'Available LT Time Slots',
@@ -2557,6 +2586,7 @@ class _StudentFindTutorNonVisitingState
             _buildNoData('No available slots.')
           else
             _buildSlotChips(tutorId, slots),
+          ],
         ],
       ),
     );

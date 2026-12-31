@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/TutorWorkload.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -178,6 +179,8 @@ class _TutorDashboardScreenState extends State<TutorDashboard> {
                         ),
 
                         const SizedBox(height: 25),
+
+                        const WorkloadCard(),
 
                         const EarlyWarningCard(),
 

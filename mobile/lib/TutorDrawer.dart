@@ -1,3 +1,9 @@
+import 'package:house_of_tutor/ClassFeedbackScreens.dart';
+import 'package:house_of_tutor/TutorWorkload.dart';
+import 'package:house_of_tutor/NotificationSettings.dart';
+import 'package:house_of_tutor/HelpCenter.dart';
+import 'package:house_of_tutor/ParentChatScreens.dart';
+import 'package:house_of_tutor/StudyMaterials.dart';
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/ChangePasswordScreen.dart';
@@ -30,6 +36,8 @@ import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/TutorReplacementAssignments.dart';
 import 'package:house_of_tutor/EarlyWarnings.dart';
 import 'package:house_of_tutor/TutorStudyPlans.dart';
+import 'package:house_of_tutor/TutorLessons.dart';
+import 'package:house_of_tutor/TutorFinalQuizzes.dart';
 // import 'package:house_of_tutor/TutorUnblockRequest.dart'; // enable with the drawer item below
 
 class TutorDrawer extends StatelessWidget {
@@ -283,6 +291,14 @@ class TutorDrawer extends StatelessWidget {
                   },
                 ),
 
+                drawerItem(
+                  icon: Icons.schedule,
+                  title: "Workload",
+                  onTap: () {
+                    pushPage(context, const TutorWorkload());
+                  },
+                ),
+
                 // CANCELLATION REQUESTS
                 // FIX: uses pushPage (not pushReplacement) so the previous
                 // screen stays in the stack and the back arrow works.
@@ -378,12 +394,30 @@ class TutorDrawer extends StatelessWidget {
                   },
                 ),
 
+                // CLASS FEEDBACK
+                drawerItem(
+                  icon: Icons.fact_check,
+                  title: "Class Feedback",
+                  onTap: () {
+                    pushPage(context, const TutorClassFeedback());
+                  },
+                ),
+
                 // EARLY WARNINGS
                 drawerItem(
                   icon: Icons.warning_amber_rounded,
                   title: "Early Warnings",
                   onTap: () {
                     pushPage(context, const EarlyWarnings());
+                  },
+                ),
+
+                // LESSON PLANNING
+                drawerItem(
+                  icon: Icons.menu_book_outlined,
+                  title: "Lesson Planning",
+                  onTap: () {
+                    pushPage(context, const TutorLessons());
                   },
                 ),
 
@@ -420,6 +454,15 @@ class TutorDrawer extends StatelessWidget {
                   title: "Mid-Term & Final Exams",
                   onTap: () {
                     pushPage(context, const TutorAssessments(examsOnly: true));
+                  },
+                ),
+
+                // FINAL QUIZZES
+                drawerItem(
+                  icon: Icons.workspace_premium_outlined,
+                  title: "Final Quizzes",
+                  onTap: () {
+                    pushPage(context, const TutorFinalQuizzes());
                   },
                 ),
 
@@ -468,6 +511,38 @@ class TutorDrawer extends StatelessWidget {
                       context,
                       const MakeupClassList(role: AttendanceRole.tutor),
                     );
+                  },
+                ),
+
+                drawerItem(
+                  icon: Icons.folder_open,
+                  title: "Study Material",
+                  onTap: () {
+                    pushPage(context, const TutorMaterials());
+                  },
+                ),
+
+                drawerItem(
+                  icon: Icons.forum,
+                  title: "Parent Messages",
+                  onTap: () {
+                    pushPage(context, const ParentChatList());
+                  },
+                ),
+
+                drawerItem(
+                  icon: Icons.help_outline,
+                  title: "Help Center",
+                  onTap: () {
+                    pushPage(context, const HelpCenter());
+                  },
+                ),
+
+                drawerItem(
+                  icon: Icons.notifications_none,
+                  title: "Notification Settings",
+                  onTap: () {
+                    pushPage(context, const NotificationSettings());
                   },
                 ),
 

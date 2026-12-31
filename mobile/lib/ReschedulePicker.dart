@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/ScheduleUi.dart';
+import 'package:house_of_tutor/SlotClock.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/services/attendance_service.dart'
     show AttendanceException, AttendanceService;
@@ -103,7 +104,9 @@ DateTime earliestManualDate(String type, DateTime now) {
 /// Why a hand-picked date and time cannot be sent, or null.
 /// [date] is "yyyy-MM-dd".
 String? manualProblem(String type, String date, String time, DateTime now) {
-  if (date.isEmpty || time.isEmpty) return 'Choose both the date and the time.';
+  if (date.isEmpty || time.isEmpty) {
+    return 'Choose both the date and the time slot.';
+  }
   if (date.compareTo(toApiDate(earliestManualDate(type, now))) < 0) {
     return type == 'Reschedule'
         ? 'Choose a date after today.'
@@ -193,18 +196,14 @@ class _ManualScheduleFormState extends State<ManualScheduleForm> {
           firstDate: earliestManualDate(widget.type, DateTime.now()),
           onChanged: (value) => setState(() => _date = value),
         ),
-        ScheduleTimeField(
-          label: 'Start time',
+        SlotClock(
           value: _time,
           onChanged: (value) => setState(() => _time = value),
         ),
         if (date != null)
           ScheduleCard(children: [
             ScheduleTitle('${weekdayName(date)}, ${niceDate(_date)}'),
-            ScheduleSub(_time.isNotEmpty
-                ? 'Starts ${scheduleTime(_time)}. '
-                    'Same length as the original class.'
-                : 'Choose a start time.'),
+            ScheduleSub(slotOf(_time)?.label ?? 'Choose a time slot.'),
           ]),
         if (_suggestions.isNotEmpty)
           ScheduleCard(children: [

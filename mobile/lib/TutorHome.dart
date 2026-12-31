@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/CourseRestrictionCards.dart';
 import 'package:house_of_tutor/Announcements.dart';
 import 'package:house_of_tutor/TutorDrawer.dart';
 import 'package:house_of_tutor/TutorStudentRequest.dart';
@@ -9,6 +10,7 @@ import 'package:house_of_tutor/NotificationBell.dart';
 import 'package:house_of_tutor/ScheduleRequestsScreen.dart';
 import 'package:house_of_tutor/ChatBadgeButton.dart';
 import 'package:house_of_tutor/services/api_client.dart';
+import 'package:house_of_tutor/LessonWidgets.dart';
 
 class TutorHome extends StatefulWidget {
   const TutorHome({super.key});
@@ -1518,6 +1520,9 @@ class _TutorHomeState extends State<TutorHome> {
                     // Page heading
                     pageHeader(),
                     const AnnouncementStrip(padding: EdgeInsets.only(top: 16)),
+                    const SizedBox(height: 16),
+                    const TutorRestrictionCards(),
+                    const TutorLessonCard(),
 
                     const SizedBox(height: 23),
 

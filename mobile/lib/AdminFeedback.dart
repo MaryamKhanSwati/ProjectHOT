@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:house_of_tutor/AttendanceWidgets.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 
 class AdminFeedback extends StatefulWidget {
@@ -22,6 +23,23 @@ class _AdminFeedbackState extends State<AdminFeedback> {
   String selectedRating = "All";
   String searchText = "";
 
+  // "General" is the overall feedback; "Topics" is feedback on single topics.
+  String kind = "General";
+  int? tutorId;
+  int? studentId;
+  int? courseId;
+  String? givenBy;
+  Map<String, dynamic>? options;
+  bool showFilters = false;
+  String? loadError;
+  int latest = 0; // only the newest reply is shown
+
+  int get activeFilters =>
+      [tutorId, studentId, courseId, givenBy].where((v) => v != null).length;
+
+  bool get isNarrowed =>
+      activeFilters > 0 || searchText.isNotEmpty || selectedRating != "All";
+
   final TextEditingController searchController =
       TextEditingController();
 
@@ -38,6 +56,49 @@ class _AdminFeedbackState extends State<AdminFeedback> {
   @override
   void initState() {
     super.initState();
+    reload();
+  }
+
+  Future<void> reload() async {
+    await Future.wait([getFeedback(), getOptions()]);
+  }
+
+  Future<void> getOptions() async {
+    try {
+      final response = await ApiClient.get("/api/Admin/all-feedback/options");
+      if (response.statusCode != 200 || !mounted) return;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is Map) {
+        setState(() => options = Map<String, dynamic>.from(data));
+      }
+    } catch (e) {
+      debugPrint("Feedback filter error: $e");
+    }
+  }
+
+  void setFilters(VoidCallback change) {
+    setState(change);
+    getFeedback();
+  }
+
+  void clearFilters() => setFilters(() {
+        tutorId = studentId = courseId = null;
+        givenBy = null;
+      });
+
+  void resetAll() {
+    searchController.clear();
+    searchText = "";
+    selectedRating = "All";
+    clearFilters();
+  }
+
+  void changeKind(String value) {
+    if (value == kind) return;
+    // Never show one tab's records under the other.
+    feedbackList = [];
+    filteredFeedbackList = [];
+    kind = value;
     getFeedback();
   }
 
@@ -58,10 +119,24 @@ class _AdminFeedbackState extends State<AdminFeedback> {
       isLoading = true;
     });
 
+    final id = ++latest;
+    final query = <String, String>{
+      if (tutorId != null) "tutorId": "$tutorId",
+      if (studentId != null) "studentId": "$studentId",
+      if (courseId != null) "courseId": "$courseId",
+      if (givenBy != null) "givenBy": givenBy!,
+    };
+    String? problem;
+
     try {
-      final response = await ApiClient.get(
-        "/api/Admin/all-feedback",
-      );
+      final path = Uri(
+        path: kind == "Topics"
+            ? "/api/Admin/all-feedback/topics"
+            : "/api/Admin/all-feedback",
+        queryParameters: query.isEmpty ? null : query,
+      ).toString();
+      final response = await ApiClient.get(path);
+      if (!mounted || id != latest) return;
 
       if (response.statusCode == 200) {
         final data = jsonDecode(
@@ -78,15 +153,24 @@ class _AdminFeedbackState extends State<AdminFeedback> {
           applyFilters();
         }
       } else {
-        showMessage("Failed to load feedback.");
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
+        problem = body is Map && body["message"] != null
+            ? "${body["message"]}"
+            : "Failed to load feedback.";
       }
     } catch (e) {
       debugPrint("Feedback error: $e");
-      showMessage("Error loading feedback.");
+      problem = "Failed to load feedback.";
     }
 
-    if (mounted) {
+    if (mounted && id == latest) {
       setState(() {
+        // Never leave the list of other filters on screen.
+        if (problem != null) {
+          feedbackList = [];
+          filteredFeedbackList = [];
+        }
+        loadError = problem;
         isLoading = false;
       });
     }
@@ -99,7 +183,9 @@ class _AdminFeedbackState extends State<AdminFeedback> {
   Future<void> deleteFeedback(int id) async {
     try {
       final response = await ApiClient.delete(
-        "/api/Admin/delete-feedback/$id",
+        kind == "Topics"
+            ? "/api/Admin/delete-topic-feedback/$id"
+            : "/api/Admin/delete-feedback/$id",
       );
 
       if (response.statusCode == 200) {
@@ -108,7 +194,7 @@ class _AdminFeedbackState extends State<AdminFeedback> {
           success: true,
         );
 
-        await getFeedback();
+        await reload();
       } else {
         showMessage("Unable to delete feedback.");
       }
@@ -201,6 +287,8 @@ class _AdminFeedbackState extends State<AdminFeedback> {
 
       final matchesSearch =
           search.isEmpty ||
+          "${feedback["topicName"] ?? ""}".toLowerCase().contains(search) ||
+          "${feedback["feedbackBy"] ?? ""}".toLowerCase().contains(search) ||
           studentName.contains(search) ||
           tutorName.contains(search) ||
           courseName.contains(search) ||
@@ -367,7 +455,7 @@ class _AdminFeedbackState extends State<AdminFeedback> {
 
         actions: [
           IconButton(
-            onPressed: getFeedback,
+            onPressed: reload,
             icon: const Icon(
               Icons.refresh,
               size: 22,
@@ -384,7 +472,7 @@ class _AdminFeedbackState extends State<AdminFeedback> {
 
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: getFeedback,
+          onRefresh: reload,
 
           child: SingleChildScrollView(
             physics:
@@ -480,9 +568,20 @@ class _AdminFeedbackState extends State<AdminFeedback> {
 
                 const SizedBox(height: 18),
 
-                // =================================================
-                // SEARCH
-                // =================================================
+                AttendanceTabs(
+                  options: const ["General", "Topics"],
+                  value: kind,
+                  onChanged: changeKind,
+                ),
+                buildFilters(),
+
+                if (loadError != null)
+                  AttendanceCard(children: [
+                    Text(loadError!,
+                        style: const TextStyle(color: attendanceDanger)),
+                    AttendanceButton(
+                        title: "Try again", outlined: true, onPressed: reload),
+                  ]),
 
                 Container(
                   height: 50,
@@ -575,7 +674,7 @@ class _AdminFeedbackState extends State<AdminFeedback> {
                       ),
                     ),
                   )
-                else if (filteredFeedbackList.isEmpty)
+                else if (filteredFeedbackList.isEmpty && loadError == null)
                   buildEmptyState()
                 else
                   Column(
@@ -599,6 +698,71 @@ class _AdminFeedbackState extends State<AdminFeedback> {
   // =====================================================
   // STAT CARD
   // =====================================================
+
+  Widget buildNameFilter(String label, String key, int? selected,
+      ValueChanged<int?> onChanged) {
+    final list = (options?[key] as List? ?? const []).whereType<Map>().toList();
+    return AttendanceDropdown<int?>(
+      label: label,
+      placeholder: "All",
+      searchable: true,
+      selected: [selected],
+      onChanged: (ids) => onChanged(ids.first),
+      options: [
+        const AttendanceOption<int?>(null, "All"),
+        // Two people with the same name are told apart by their ID.
+        for (final item in list)
+          AttendanceOption<int?>(
+            item["id"] as int?,
+            list.where((o) => o["name"] == item["name"]).length > 1
+                ? "${item["name"]} (ID ${item["id"]})"
+                : "${item["name"]}",
+          ),
+      ],
+    );
+  }
+
+  Widget buildFilters() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AttendanceButton(
+          title: showFilters
+              ? "Hide filters"
+              : "Filters${activeFilters > 0 ? " ($activeFilters)" : ""}",
+          outlined: true,
+          onPressed: () => setState(() => showFilters = !showFilters),
+        ),
+        const SizedBox(height: 10),
+        if (showFilters) ...[
+          buildNameFilter("Tutor", "tutors", tutorId,
+              (v) => setFilters(() => tutorId = v)),
+          buildNameFilter("Student", "students", studentId,
+              (v) => setFilters(() => studentId = v)),
+          buildNameFilter("Course", "courses", courseId,
+              (v) => setFilters(() => courseId = v)),
+          AttendanceDropdown<String?>(
+            label: "Given by",
+            placeholder: "All",
+            selected: [givenBy],
+            onChanged: (values) => setFilters(() => givenBy = values.first),
+            options: const [
+              AttendanceOption<String?>(null, "All"),
+              AttendanceOption<String?>("Student", "Students"),
+              AttendanceOption<String?>("Tutor", "Tutors"),
+            ],
+          ),
+          AttendanceButton(
+            title: "Clear filters",
+            outlined: true,
+            onPressed: activeFilters > 0 ? clearFilters : null,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
 
   Widget buildStatCard({
     required IconData icon,
@@ -749,13 +913,11 @@ class _AdminFeedbackState extends State<AdminFeedback> {
             ) ??
             0;
 
-    final studentName =
-        (feedback["studentName"] ?? "")
-            .toString();
-
-    final tutorName =
-        (feedback["tutorName"] ?? "")
-            .toString();
+    final giverName = "${feedback["giverName"] ?? ""}";
+    final giverRole = "${feedback["giverRole"] ?? ""}";
+    final receiverName = "${feedback["receiverName"] ?? ""}";
+    final receiverRole = "${feedback["receiverRole"] ?? ""}";
+    final topicName = "${feedback["topicName"] ?? ""}";
 
     final courseName =
         (feedback["courseName"] ?? "")
@@ -773,15 +935,11 @@ class _AdminFeedbackState extends State<AdminFeedback> {
         (feedback["time"] ?? "")
             .toString();
 
-    final feedbackBy =
-        (feedback["feedbackBy"] ?? "")
-            .toString();
-
     final rating =
         getRating(feedback);
 
     final initials =
-        getInitials(studentName);
+        getInitials(receiverName);
 
     return Container(
       width: double.infinity,
@@ -863,13 +1021,8 @@ class _AdminFeedbackState extends State<AdminFeedback> {
 
                   children: [
                     Text(
-                      studentName.isEmpty
-                          ? "Unknown Student"
-                          : studentName,
-
-                      maxLines: 1,
-                      overflow:
-                          TextOverflow.ellipsis,
+                      "Feedback for: $receiverRole "
+                      "${receiverName.isEmpty ? "N/A" : receiverName}",
 
                       style:
                           const TextStyle(
@@ -884,13 +1037,8 @@ class _AdminFeedbackState extends State<AdminFeedback> {
                     const SizedBox(height: 3),
 
                     Text(
-                      tutorName.isEmpty
-                          ? "Tutor: Unknown"
-                          : "Tutor: $tutorName",
-
-                      maxLines: 1,
-                      overflow:
-                          TextOverflow.ellipsis,
+                      "Feedback by: $giverRole "
+                      "${giverName.isEmpty ? "N/A" : giverName}",
 
                       style:
                           const TextStyle(
@@ -936,7 +1084,7 @@ class _AdminFeedbackState extends State<AdminFeedback> {
                 onTap: () {
                   showDeleteConfirmation(
                     id,
-                    studentName,
+                    giverName,
                   );
                 },
 
@@ -969,42 +1117,17 @@ class _AdminFeedbackState extends State<AdminFeedback> {
           // FEEDBACK BY
           // =================================================
 
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 5,
-                ),
-
-                decoration:
-                    BoxDecoration(
-                  color:
-                      const Color(0xFFEFF8F6),
-                  borderRadius:
-                      BorderRadius.circular(7),
-                ),
-
-                child: Text(
-                  feedbackBy.isEmpty
-                      ? "By: Student"
-                      : "By: $feedbackBy",
-
-                  style:
-                      const TextStyle(
-                    fontSize: 10,
-                    fontWeight:
-                        FontWeight.w600,
-                    color:
-                        Color(0xFF258F80),
-                  ),
-                ),
+          if (topicName.isNotEmpty) ...[
+            Text(
+              "Topic: $topicName · class of ${feedback["classDate"] ?? ""}",
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: primaryColor,
               ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // =================================================
           // FEEDBACK TEXT
@@ -1123,17 +1246,17 @@ class _AdminFeedbackState extends State<AdminFeedback> {
         ),
       ),
 
-      child: const Column(
+      child: Column(
         children: [
-          Icon(
+          const Icon(
             Icons.rate_review_outlined,
             size: 42,
             color: Color(0xFF9AA8B8),
           ),
 
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
 
-          Text(
+          const Text(
             "No Feedback Found",
             style: TextStyle(
               fontSize: 16,
@@ -1142,16 +1265,23 @@ class _AdminFeedbackState extends State<AdminFeedback> {
             ),
           ),
 
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
 
           Text(
-            "There are no feedback records to display.",
+            isNarrowed
+                ? "No feedback matches. Try clearing your search or changing filters."
+                : "There are currently no feedback submissions recorded.",
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               color: Color(0xFF8996A5),
             ),
           ),
+          if (isNarrowed)
+            TextButton(
+              onPressed: resetAll,
+              child: const Text("Reset Filters"),
+            ),
         ],
       ),
     );

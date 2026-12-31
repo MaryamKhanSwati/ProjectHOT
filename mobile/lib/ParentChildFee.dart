@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ReceiptButton.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1276,6 +1277,14 @@ class _ParentChildFeeState extends State<ParentChildFee> {
                         Expanded(child: Text('Rs. ${_formatNumber(amount)}')),
                         Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.w700)),
                       ],
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ReceiptButton(
+                        paymentId: _getValue(
+                            payment, ['paymentId', 'PaymentId'], null),
+                        status: status,
+                      ),
                     ),
                     if (date.toString().isNotEmpty)
                       Text(date.toString().replaceFirst('T', ' '),

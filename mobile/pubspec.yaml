@@ -23,6 +23,7 @@ dependencies:
   signalr_netcore: ^1.4.4
   open_filex: ^5.0.0
   path_provider: ^2.1.6
+  pdfx: ^2.11.1
  
 
 dev_dependencies:

@@ -1,4 +1,5 @@
 
+import 'package:house_of_tutor/ForgotPassword.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:house_of_tutor/TutorHome.dart';
 import 'package:house_of_tutor/services/api_client.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/services/in_app_notification_service.dart';
+import 'package:house_of_tutor/VerifyStudent.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -901,7 +903,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             password: true,
                           ),
 
-                          const SizedBox(height: 20),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: isLoading
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const ForgotPasswordScreen(),
+                                        ),
+                                      ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: primaryColor,
+                              ),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
+
+                          const SizedBox(height: 4),
 
                           // =================================
                           // SIGN IN BUTTON
@@ -1028,6 +1048,33 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: primaryColor,
                           ),
                         ],
+                      ),
+                    ),
+
+                    // PUBLIC STUDENT VERIFICATION (no login)
+                    TextButton.icon(
+                      onPressed: isLoading
+                          ? null
+                          : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const VerifyStudent(),
+                                ),
+                              ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: primaryColor,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 3,
+                        ),
+                      ),
+                      icon: const Icon(Icons.verified_user_outlined, size: 16),
+                      label: const Text(
+                        'Verify a student',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
 

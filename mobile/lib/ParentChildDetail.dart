@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ClassFeedbackScreens.dart';
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'dart:convert';
 
@@ -1250,6 +1251,18 @@ class _ParentChildDetailState extends State<ParentChildDetail> {
                       path: '/api/academics/parent/children/$id',
                       title: 'Child Progress',
                     ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 8),
+
+              Row(
+                children: [
+                  _attendanceButton(
+                    Icons.rate_review_outlined,
+                    'Tutor Class Feedback',
+                    (id) => ClassFeedbackHistory(role: 'parent', studentId: id),
                   ),
                 ],
               ),

@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/ClassFeedbackScreens.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/FeedbackDialog.dart';
@@ -1762,6 +1763,23 @@ class _TutorMyStudentsState extends State<TutorMyStudents> {
                             courseName: courseName,
                           );
                         },
+                ),
+
+                const SizedBox(height: 9),
+
+                _buildActionButton(
+                  label: "Class Feedback",
+                  icon: Icons.fact_check_outlined,
+                  color: secondaryColor,
+                  filled: false,
+                  onPressed: studentId <= 0
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TutorClassFeedback(studentId: studentId),
+                            ),
+                          ),
                 ),
 
                 const SizedBox(height: 9),

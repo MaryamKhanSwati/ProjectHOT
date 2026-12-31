@@ -38,6 +38,10 @@ class ClassReminderItem {
   final String tutorName;
   final String studentName;
 
+  /// A tutor's "this class has no lesson plan" reminder.
+  final bool lesson;
+  final int? studyGroupId;
+
   const ClassReminderItem({
     required this.reminderId,
     required this.requestId,
@@ -52,13 +56,18 @@ class ClassReminderItem {
     required this.lastSentAt,
     required this.tutorName,
     required this.studentName,
+    this.lesson = false,
+    this.studyGroupId,
   });
 
-  factory ClassReminderItem.fromJson(Map<String, dynamic> json) {
+  factory ClassReminderItem.fromJson(
+    Map<String, dynamic> json, {
+    bool lesson = false,
+  }) {
     return ClassReminderItem(
       reminderId: _toInt(json['reminderId']) ?? 0,
       requestId: _toInt(json['requestId']) ?? 0,
-      recipientRole: _text(json['recipientRole'], ''),
+      recipientRole: _text(json['recipientRole'], lesson ? 'Tutor' : ''),
       courseTitle: _text(json['courseTitle'], 'Class'),
       day: _text(json['day'], ''),
       time: _text(json['time'], ''),
@@ -69,6 +78,8 @@ class ClassReminderItem {
       lastSentAt: _parseDateTime(json['lastSentAt']),
       tutorName: _text(json['tutorName'], 'Tutor'),
       studentName: _text(json['studentName'], 'Student'),
+      lesson: lesson,
+      studyGroupId: _toInt(json['studyGroupId']),
     );
   }
 
@@ -151,6 +162,43 @@ class ReminderStatus {
 
 class ReminderService {
   ReminderService._();
+
+  // GET /api/lesson-plans/tutor/reminders
+  static Future<List<ClassReminderItem>> fetchLessonPending() async {
+    final response = await ApiClient.get('/api/lesson-plans/tutor/reminders');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        ApiClient.messageFromBody(response.body) ??
+            'Could not load lesson reminders (HTTP ${response.statusCode}).',
+      );
+    }
+    final dynamic decoded = await ApiClient.decodeJson(response);
+    if (decoded is! List) return [];
+    return decoded
+        .whereType<Map>()
+        .map((item) => ClassReminderItem.fromJson(
+              Map<String, dynamic>.from(item),
+              lesson: true,
+            ))
+        .where((item) => item.requestId > 0)
+        .toList();
+  }
+
+  // POST /api/lesson-plans/tutor/reminders/{requestId}/accept
+  static Future<AcceptReminderResult> acceptLesson(int requestId) async {
+    final response = await ApiClient.post(
+      '/api/lesson-plans/tutor/reminders/$requestId/accept',
+      const {},
+    );
+    final ok = response.statusCode >= 200 && response.statusCode < 300;
+    return AcceptReminderResult(
+      success: ok,
+      message: ApiClient.messageFromBody(response.body) ??
+          (ok
+              ? 'Reminder accepted.'
+              : 'Could not accept this reminder. Please try again.'),
+    );
+  }
 
   // =====================================================
   // GET /api/Reminder/pending

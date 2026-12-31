@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AcademicWidgets.dart';
 import 'package:house_of_tutor/AttendanceWidgets.dart';
+import 'package:house_of_tutor/SlotClock.dart';
 import 'package:house_of_tutor/services/academic_service.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 
@@ -19,12 +20,10 @@ class IndividualMakeups extends StatefulWidget {
 class _IndividualMakeupsState extends State<IndividualMakeups> {
   final _page = GlobalKey<AttendancePageState<_Data>>();
 
-  /// The missed class a time is being chosen for.
-  int? _open;
-  DateTime? _date;
-  TimeOfDay? _start;
-  TimeOfDay? _end;
   bool _busy = false;
+
+  /// A new key empties the steps after an offer is sent.
+  int _sent = 0;
 
   Future<_Data> _load() async {
     final results = await Future.wait([
@@ -37,55 +36,20 @@ class _IndividualMakeupsState extends State<IndividualMakeups> {
     );
   }
 
-  Future<void> _run(Future<dynamic> Function() action) async {
-    if (_busy) return;
+  Future<bool> _run(Future<dynamic> Function() action) async {
+    if (_busy) return false;
     setState(() => _busy = true);
     final ok = await academicAction(context, action);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (ok) _open = null;
-    });
+    if (!mounted) return ok;
+    setState(() => _busy = false);
     _page.currentState?.reload();
+    return ok;
   }
 
-  void _choose(int requestId) => setState(() {
-        _open = _open == requestId ? null : requestId;
-        _date = null;
-        _start = null;
-        _end = null;
-      });
-
-  Future<void> _pickDate() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date ?? today,
-      firstDate: today,
-      lastDate: DateTime(today.year + 1, today.month, today.day),
-    );
-    if (picked != null && mounted) setState(() => _date = picked);
-  }
-
-  Future<void> _pickTime({required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: (start ? _start : _end ?? _start) ?? TimeOfDay.now(),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => start ? _start = picked : _end = picked);
-  }
-
-  Future<void> _send(int requestId) async {
-    final date = _date, start = _start, end = _end;
-    if (date == null || start == null || end == null) {
-      return showAttendanceMessage(context, 'Select the date and time.', error: true);
-    }
-    await _run(() => AcademicService.post('/api/IndividualMakeup/tutor/$requestId', {
-          'classDate': toApiDate(date),
-          'startTime': toApiTime(start.hour, start.minute),
-          'endTime': toApiTime(end.hour, end.minute),
-        }));
+  Future<void> _offerMakeup(int requestId, Map<String, dynamic> body) async {
+    final ok = await _run(() => AcademicService.post(
+        '/api/IndividualMakeup/tutor/$requestId', body));
+    if (ok && mounted) setState(() => _sent++);
   }
 
   @override
@@ -98,8 +62,18 @@ class _IndividualMakeupsState extends State<IndividualMakeups> {
           if (data.offers.isEmpty) const AttendanceEmpty('No make-up offers.'),
           for (final o in data.offers) _offer(o),
           if (widget.tutor) ...[
-            const AttendanceSection('Missed classes without a make-up'),
-            if (data.missed.isEmpty) const AttendanceEmpty('Nothing to make up.'),
+            const AttendanceSection('Offer a make-up'),
+            if (data.missed.isEmpty)
+              const AttendanceEmpty('Nothing to make up.')
+            else
+              _OfferSteps(
+                key: ValueKey(_sent),
+                missed: data.missed,
+                busy: _busy,
+                onSend: _offerMakeup,
+              ),
+            if (data.missed.isNotEmpty)
+              const AttendanceSection('Missed classes without a make-up'),
             for (final m in data.missed) _missed(m),
             const AttendanceNote(
                 'A make-up is charged only when you and the student both attend it.'),
@@ -114,6 +88,8 @@ class _IndividualMakeupsState extends State<IndividualMakeups> {
       AttendanceNote(
           widget.tutor ? 'Student: ${o['studentName']}' : 'Tutor: ${o['tutorName']}'),
       AttendanceNote('${niceDate('${o['classDate']}')}, ${o['time']}'),
+      if (o['topics'] is List && (o['topics'] as List).isNotEmpty)
+        AttendanceNote('Topics: ${(o['topics'] as List).join(', ')}'),
       if (o['missedDate'] != null)
         AttendanceNote('For the class of ${niceDate('${o['missedDate']}')}'),
       if (widget.tutor)
@@ -146,34 +122,170 @@ class _IndividualMakeupsState extends State<IndividualMakeups> {
     ]);
   }
 
-  Widget _missed(Map<String, dynamic> m) {
-    final id = m['requestId'] as int;
+  Widget _missed(Map<String, dynamic> m) => AttendanceCard(children: [
+        AttendanceTitle('${m['studentName']} · ${m['courseTitle']}'),
+        AttendanceNote('${niceDate('${m['classDate']}')}, ${m['time']}'),
+        AttendanceNote('${m['reason']}'),
+      ]);
+}
+
+/// Subject, student, missed topics, then date and time slot.
+/// One make-up replaces one missed class.
+class _OfferSteps extends StatefulWidget {
+  const _OfferSteps({
+    super.key,
+    required this.missed,
+    required this.busy,
+    required this.onSend,
+  });
+
+  final List<Map<String, dynamic>> missed;
+  final bool busy;
+  final Future<void> Function(int requestId, Map<String, dynamic> body) onSend;
+
+  @override
+  State<_OfferSteps> createState() => _OfferStepsState();
+}
+
+class _OfferStepsState extends State<_OfferSteps> {
+  int? _courseId;
+  int? _studentId;
+  List<int> _topicIds = [];
+  DateTime? _date;
+  String _start = '';
+
+  static List<Map<String, dynamic>> _unique(
+          Iterable<Map<String, dynamic>> list, String key) =>
+      {for (final row in list) row[key]: row}.values.toList();
+
+  static List<Map<String, dynamic>> _topicsOf(Map<String, dynamic> row) =>
+      rows(row['topics']);
+
+  List<Map<String, dynamic>> _ofCourse(int? courseId) =>
+      widget.missed.where((m) => m['courseId'] == courseId).toList();
+
+  void _chooseStudent(int? id) {
+    _studentId = id;
+    _topicIds = [];
+  }
+
+  void _chooseCourse(int id) => setState(() {
+        _courseId = id;
+        final students = _unique(_ofCourse(id), 'studentId');
+        _chooseStudent(
+            students.length == 1 ? students.first['studentId'] as int : null);
+      });
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date ?? today,
+      firstDate: today,
+      lastDate: DateTime(today.year + 1, today.month, today.day),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  Future<void> _send(Map<String, dynamic>? target, List<int> chosen) async {
+    if (target == null) {
+      return showAttendanceMessage(context, 'Select at least one missed topic.',
+          error: true);
+    }
+    final date = _date, slot = slotOf(_start);
+    if (date == null || slot == null) {
+      return showAttendanceMessage(context, 'Select the date and time slot.',
+          error: true);
+    }
+    await widget.onSend(target['requestId'] as int, {
+      'classDate': toApiDate(date),
+      'startTime': slot.start,
+      'endTime': slot.end,
+      'topicIds': chosen,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ofCourse = _ofCourse(_courseId);
+    // Absent classes before leave classes, the oldest first.
+    final classes = ofCourse.where((m) => m['studentId'] == _studentId).toList()
+      ..sort((a, b) {
+        final leave =
+            (a['onLeave'] == true ? 1 : 0) - (b['onLeave'] == true ? 1 : 0);
+        return leave != 0
+            ? leave
+            : '${a['classDate']}'.compareTo('${b['classDate']}');
+      });
+    final topics = _unique(classes.expand(_topicsOf), 'topicId');
+    // Only what is still listed counts, so a reload cannot leave an old choice.
+    final chosen = _topicIds
+        .where((id) => topics.any((t) => t['topicId'] == id))
+        .toList();
+    Map<String, dynamic>? target;
+    for (final c in classes) {
+      if (topics.isEmpty ||
+          _topicsOf(c).any((t) => chosen.contains(t['topicId']))) {
+        target = c;
+        break;
+      }
+    }
+
     return AttendanceCard(children: [
-      AttendanceTitle('${m['studentName']} · ${m['courseTitle']}'),
-      AttendanceNote('${niceDate('${m['classDate']}')}, ${m['time']}'),
-      AttendanceNote('${m['reason']}'),
-      AttendanceButton(
-        title: _open == id ? 'Close' : 'Offer make-up',
-        outlined: true,
-        onPressed: () => _choose(id),
+      AttendanceDropdown<int>(
+        label: '1. Subject',
+        placeholder: 'Select subject',
+        selected: [if (_courseId != null) _courseId!],
+        onChanged: (ids) => _chooseCourse(ids.first),
+        options: [
+          for (final m in _unique(widget.missed, 'courseId'))
+            AttendanceOption(m['courseId'] as int, '${m['courseTitle']}'),
+        ],
       ),
-      if (_open == id) ...[
-        AttendanceButton(
-          title: _date == null ? 'Choose date' : niceDate(toApiDate(_date!)),
-          outlined: true,
-          onPressed: _pickDate,
+      if (_courseId != null)
+        AttendanceDropdown<int>(
+          label: '2. Student',
+          placeholder: 'Select student',
+          selected: [if (_studentId != null) _studentId!],
+          onChanged: (ids) => setState(() => _chooseStudent(ids.first)),
+          options: [
+            for (final m in _unique(ofCourse, 'studentId'))
+              AttendanceOption(m['studentId'] as int, '${m['studentName']}'),
+          ],
         ),
-        AttendanceButton(
-          title: _start == null ? 'Choose start time' : 'Starts ${_start!.format(context)}',
-          outlined: true,
-          onPressed: () => _pickTime(start: true),
+      if (topics.isNotEmpty)
+        AttendanceDropdown<int>(
+          label: '3. Missed topics',
+          placeholder: 'Select one or more',
+          multiple: true,
+          selected: chosen,
+          onChanged: (ids) => setState(() => _topicIds = ids),
+          options: [
+            for (final t in topics)
+              AttendanceOption(t['topicId'] as int, '${t['topicName']}'),
+          ],
         ),
-        AttendanceButton(
-          title: _end == null ? 'Choose end time' : 'Ends ${_end!.format(context)}',
-          outlined: true,
-          onPressed: () => _pickTime(start: false),
+      if (classes.isNotEmpty && topics.isEmpty)
+        const AttendanceNote(
+            'No topics to choose. The make-up is for the missed class.'),
+      if (target != null) ...[
+        AttendanceNote(
+            'Replaces the class of ${niceDate('${target['classDate']}')}, '
+            '${target['time']} (${target['reason']}).'),
+        AttendanceField(
+          label: 'Date',
+          value: _date == null ? null : niceDate(toApiDate(_date!)),
+          placeholder: 'Select',
+          icon: Icons.calendar_today_outlined,
+          onTap: _pickDate,
         ),
-        AttendanceButton(title: 'Send to student', busy: _busy, onPressed: () => _send(id)),
+        SlotClock(
+            value: _start, onChanged: (v) => setState(() => _start = v)),
+        AttendanceButton(
+          title: 'Send to student',
+          busy: widget.busy,
+          onPressed: () => _send(target, chosen),
+        ),
       ],
     ]);
   }

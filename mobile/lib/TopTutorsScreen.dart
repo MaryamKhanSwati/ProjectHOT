@@ -1,3 +1,4 @@
+import 'package:house_of_tutor/FeedbackReplies.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/FavouriteTutorWidgets.dart';
 import 'package:house_of_tutor/StudentFindTutor.dart';
@@ -309,6 +310,20 @@ class _TopTutorsScreenState extends State<TopTutorsScreen> {
                 'Rank #${_value(tutor, ['rank', 'Rank'], '—')} · ${_value(tutor, ['teaching_mode', 'TeachingMode'], 'Tutor')}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _muted),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TutorReviews(
+                        tutorId: _int(
+                            _value(tutor, ['tutor_id', 'TutorId', 'tutorId'])),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Read reviews and replies'),
               ),
               const SizedBox(height: 15),
               _profileValue('Institute', _value(tutor, ['institute', 'Institute'])),

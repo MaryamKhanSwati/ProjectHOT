@@ -252,9 +252,12 @@ class ApiClient {
 
   static Future<http.Response> uploadFile(
     String path, {
-    required File file,
+    File? file,
     required Map<String, String> fields,
     String fileFieldName = 'file',
+    String method = 'POST',
+    // Further files, each under its own field name.
+    List<({String field, String path, String name})> extraFiles = const [],
     bool auth = true,
   }) async {
     try {
@@ -264,7 +267,7 @@ class ApiClient {
 
       final request =
           http.MultipartRequest(
-        'POST',
+        method,
         _uri(path),
       );
 
@@ -309,15 +312,21 @@ class ApiClient {
       // 5. ADD FILE
       // ---------------------------------------------------
 
-      final multipartFile =
-          await http.MultipartFile.fromPath(
-        fileFieldName,
-        file.path,
-      );
+      if (file != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(fileFieldName, file.path),
+        );
+      }
 
-      request.files.add(
-        multipartFile,
-      );
+      for (final extra in extraFiles) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            extra.field,
+            extra.path,
+            filename: extra.name,
+          ),
+        );
+      }
 
       // ---------------------------------------------------
       // DEBUG
@@ -344,7 +353,7 @@ class ApiClient {
       );
 
       print(
-        'File Path: ${file.path}',
+        'File Path: ${file?.path}',
       );
 
       print(

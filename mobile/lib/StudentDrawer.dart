@@ -1,3 +1,7 @@
+import 'package:house_of_tutor/TopicStudy.dart';
+import 'package:house_of_tutor/NotificationSettings.dart';
+import 'package:house_of_tutor/HelpCenter.dart';
+import 'package:house_of_tutor/StudyMaterials.dart';
 import 'package:house_of_tutor/AttendanceHistory.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/Recommendations.dart';
@@ -24,6 +28,9 @@ import 'package:house_of_tutor/ClassCancellationRequestsScreen.dart';
 import 'package:house_of_tutor/services/attendance_service.dart';
 import 'package:house_of_tutor/services/auth_store.dart';
 import 'package:house_of_tutor/StudyPlan.dart';
+import 'package:house_of_tutor/StudentFinalQuiz.dart';
+import 'package:house_of_tutor/MyCertificates.dart';
+import 'package:house_of_tutor/StudentLessons.dart';
 //import 'package:house_of_tutor/studentunblockrequest.dart';
 
 class StudentDrawer extends StatelessWidget {
@@ -365,6 +372,48 @@ class StudentDrawer extends StatelessWidget {
 
                   _buildDrawerTile(
                     context,
+                    icon: Icons.quiz_outlined,
+                    title: "Final Quizzes",
+                    subtitle: "Course completion quizzes and results",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const StudentFinalQuizzes()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.workspace_premium_outlined,
+                    title: "My Certificates",
+                    subtitle: "View and download your certificates",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MyCertificates()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.menu_book_outlined,
+                    title: "My Lessons",
+                    subtitle: "Lesson plans, objectives and topic progress",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const StudentLessons()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
                     icon: Icons.event_available,
                     title: "Smart Study Plan",
                     subtitle: "Daily study tasks, weak topics and progress",
@@ -421,6 +470,17 @@ class StudentDrawer extends StatelessWidget {
                   // ===================================================
                   _buildDrawerTile(
                     context,
+                    icon: Icons.help_outline,
+                    title: "Topic Help",
+                    subtitle: "Ask a tutor to teach one topic of your course",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, topicStudyRoute());
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
                     icon: Icons.event_repeat,
                     title: "Make-Up Classes",
                     subtitle: "Extra classes for missed topics",
@@ -464,6 +524,48 @@ class StudentDrawer extends StatelessWidget {
                           builder: (_) => const AttendanceHistory(
                               role: AttendanceRole.student),
                         ),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.folder_open,
+                    title: "Study Material",
+                    subtitle: "Files shared by your tutors",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const StudentMaterials()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.help_outline,
+                    title: "Help Center",
+                    subtitle: "Common questions and support tickets",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const HelpCenter()),
+                      );
+                    },
+                  ),
+
+                  _buildDrawerTile(
+                    context,
+                    icon: Icons.notifications_none,
+                    title: "Notification Settings",
+                    subtitle: "Choose which notifications you get",
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationSettings()),
                       );
                     },
                   ),

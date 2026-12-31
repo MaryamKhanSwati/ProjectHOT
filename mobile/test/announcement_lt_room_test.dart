@@ -224,14 +224,13 @@ void main() {
               onSent: () {}),
         ));
 
-    // Today's pickers give a date and a time.
-    await tester.tap(find.text('Select').first);
+    // Today's date picker, then a class slot on the clock.
+    await tester.tap(find.text('Select'));
     await settle(tester);
     await tester.tap(find.text('OK'));
     await settle(tester);
-    await tester.tap(find.text('Select').last);
-    await settle(tester);
-    await tester.tap(find.text('OK'));
+    await tester.ensureVisible(find.byKey(const ValueKey('slot-9')));
+    await tester.tap(find.byKey(const ValueKey('slot-9')));
     await settle(tester);
 
     await tester.tap(find.text('Send reschedule request'));

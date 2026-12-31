@@ -1,3 +1,5 @@
+import 'package:house_of_tutor/AdminSupport.dart';
+import 'package:house_of_tutor/AdminPasswordResets.dart';
 import 'package:flutter/material.dart';
 import 'package:house_of_tutor/AdminAttendance.dart';
 import 'package:house_of_tutor/ChangePasswordScreen.dart';
@@ -276,6 +278,22 @@ class AdminDrawer extends StatelessWidget {
             title: "Tutor Replacements",
             page: const AdminTutorReplacementScreen(),
             color: Colors.teal,
+          ),
+
+          _buildDrawerItem(
+            context,
+            icon: Icons.lock_reset,
+            title: "Password Resets",
+            page: const AdminPasswordResets(),
+            color: Colors.brown,
+          ),
+
+          _buildDrawerItem(
+            context,
+            icon: Icons.support_agent,
+            title: "Help Center",
+            page: const AdminSupport(),
+            color: Colors.blueGrey,
           ),
 
           // // ====================================================
